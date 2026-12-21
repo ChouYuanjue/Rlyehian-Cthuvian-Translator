@@ -9,13 +9,13 @@
 
 > Ph’nglui mglw’nafh Cthulhu R’lyeh wgah’nagl fhtagn.
 
-The incantation is attested in [*The Call of Cthulhu*](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx). The plate shows **a reading adopted by Nglui**, not a gloss supplied by Lovecraft. *Nglui*, “gate” or “threshold,” is the project’s name and its starting point: what can we write on the other side of the surviving phrase?
+Nglui builds a grammar from the incantation in [*The Call of Cthulhu*](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx). Its name means *gate* or *threshold* in the project’s reading.
 
 **[Open the translator](https://nglui.runnelzhang.com/)** · [Read the incantation](docs/INCANTATION.md) · [Explore the grammar](docs/LANGUAGE_SPEC.md) · [Browse specimens](#specimens)
 
 ## Read a word
 
-In the fiction, the speaker gives the incantation an English rendering. A dictionary does something different: it leaves the possible readings of a word visible.
+The incantation’s English rendering reads as a sentence. A gloss shows how its words work.
 
 | Form | Reading used by Nglui |
 | :--- | :--- |
@@ -23,7 +23,7 @@ In the fiction, the speaker gives the incantation an English rendering. A dictio
 | `wgah’nagl` | a place of dwelling |
 | `fhtagn` | wait, dream, lie dormant |
 
-Waiting, dreaming, and lying dormant need not name different states in the fiction. The reverse tool returns a **gloss** rather than quietly deciding which English sentence you meant. [Read the notes on the source and the gloss →](docs/INCANTATION.md)
+The reverse translator offers a **literal gloss** alongside its English reading. For `fhtagn`, the gloss keeps *wait*, *dream*, and *lie dormant* in view. [Read the source notes](docs/INCANTATION.md).
 
 ## Write the next sentence
 
@@ -34,13 +34,11 @@ Waiting, dreaming, and lying dormant need not name different states in the ficti
 | **Explicit** | `Ya-yr na kadishtu nilgh'ri-ef` |
 | **Literary** | `Ya na kadishtu nilgh'ri` |
 
-The endings disappear; the negation stays. In the explicit version, `-yr` marks the subject and `-ef` the object. The literary form can leave both roles to context. Here both are generated from the same rule analysis, not from separate guesses.
-
-In the translator, start with a line from your scene. Compare its two registers, then gloss the one you prefer. The explicit rendering is a useful note for your future self; the literary rendering is the one you may want your characters to say.
+The explicit register marks the subject with `-yr` and the object with `-ef`. The literary register leaves those roles to context. Both keep `na`, the mark of negation. Compare the two readings, then reverse either one to see its English gloss.
 
 ## Specimens
 
-These examples come from the rule-only web engine. Each illustrates a different decision in Nglui’s grammar.
+Three examples from the rule-only translator, from everyday vocabulary to the syntax of transformation.
 
 ### The hidden city
 
@@ -51,7 +49,7 @@ These examples come from the rule-only web engine. Each illustrates a different 
 | Explicit | `kadishtu-nyth-yr nafl'athg eeh-ftaghu-ef l'r'luh wgah'nagl-ri` |
 | Literary | `kadishtu-nyth nafl'athg eeh-ftaghu l'r'luh wgah'nagl-ri` |
 
-Read `nafl'athg` as a non-present form of *write or inscribe*. A book is `eeh-ftaghu`, a compound built on *knowable content* and *surface*. The word for the city treats it as a collection of dwelling places. The sentence makes an ordinary scene available in the same vocabulary as the ritual fragment.
+The prefix `nafl'` puts *write* in the past here. A book is `eeh-ftaghu`, literally *knowledge surface*. The city, `wgah'nagl-ri`, is a collection of dwelling places.
 
 ### Into a gate
 
@@ -62,7 +60,7 @@ Read `nafl'athg` as a non-present form of *write or inscribe*. A book is `eeh-ft
 | Explicit | `fmagl-yr wk'hmr bthnk-ef nglui-ep` |
 | Literary | `fmagl wk'hmr bthnk nglui-ep` |
 
-Notice the ending that **does** stay: `nglui-ep`. Here the gate is what the body becomes, not where the transformation happens. Both renderings keep that relation even though the literary form drops the ordinary subject and object suffixes.
+Both registers keep `-ep`: the gate is the result of the transformation. The literary form leaves the subject and object endings implicit.
 
 ### A word for pencil
 
@@ -70,7 +68,7 @@ Notice the ending that **does** stay: `nglui-ep`. Here the gate is what the body
 
 `Ya-yr athg athg-fmagl-vra`
 
-The engine uses `athg-fmagl`, a *writing tool*, for `pencil`. The parts of the compound remain readable; it is not an English word respelled to look unfamiliar.
+`athg-fmagl` combines *write* and *tool* to form *pencil*; `-vra` supplies *with*.
 
 ## A reader’s key
 
@@ -84,13 +82,11 @@ The [grammar](docs/LANGUAGE_SPEC.md) gives the full inventory. These few marks a
 | `na` | Negation | `na kadishtu`, *not know* |
 | `nafl'` | Non-present; context supplies the more specific reading | `nafl'athg`, *wrote* in the example above |
 
-Read the [lexemes](data/lexemes.yaml) alongside the [affixes](data/affixes.yaml) to see what belongs to the root and what the sentence adds. In a gloss, one surface form can point to several senses; in a scene, the surrounding words can do the work of choosing among them.
+See the [lexemes](data/lexemes.yaml) for root meanings and the [affixes](data/affixes.yaml) for grammatical endings.
 
 ## Use the grammar as a tool
 
-Nglui combines a small literary source corpus, community readings, and new rules for writing beyond the surviving material. The [specification](docs/LANGUAGE_SPEC.md) explains how roles, polarity, and word formation work. The [lexemes](data/lexemes.yaml) and [affixes](data/affixes.yaml) carry those decisions into the implementation.
-
-The web translator’s AI route reads the **whole passage** and writes the explicit and literary registers together. It uses Nglui’s grammar and lexicon as references, forming compounds or paraphrasing when a concept has no dictionary entry. In reverse, it reads the original alongside an inspectable literal gloss and returns natural English. The rule-only translator and glossing engine still work without a model.
+Nglui brings together Lovecraft’s incantation, community readings, and a productive grammar. In AI mode, the translator reads the whole passage and writes both registers using the grammar and lexicon. It can build a compound or paraphrase for a new concept. On the way back, the model reads the R’lyehian alongside its literal gloss and writes natural English. Switch to grammar-only mode for rule-based translation and glossing without a model.
 
 [Sentence planner](netlify/functions/sentence-plan.mjs) · [Grammar runtime](netlify/functions/rc1-runtime.mjs) · [Reverse glossing design](docs/ARCHITECTURE.md)
 
@@ -98,12 +94,10 @@ The web translator’s AI route reads the **whole passage** and writes the expli
 
 | If you want to… | Start here |
 | :--- | :--- |
-| Read the source passage and its editorial notes | [The incantation](docs/INCANTATION.md) · [Lovecraft’s text](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx) |
 | Understand a form or design a new one | [Language specification](docs/LANGUAGE_SPEC.md) · [Reconstruction notes](https://www.runnelzhang.com/library/linguistics/miscellanea-xii-cthuvian-reconstruction) |
 | See how everyday vocabulary is extended | [Offline lexicon](docs/OFFLINE_LEXICON.md) · [Lexical data](data/lexemes.yaml) |
 | Understand which work the model does | [Architecture](docs/ARCHITECTURE.md) · [Sentence planning](netlify/functions/sentence-plan.mjs) |
-| Write a line or read one back | [Translator](https://nglui.runnelzhang.com/) |
-| Report an example the grammar handles poorly | [GitHub issues](https://github.com/ChouYuanjue/Rlyehian-Cthuvian-Translator/issues) |
+| Report a translation issue | [GitHub issues](https://github.com/ChouYuanjue/Rlyehian-Cthuvian-Translator/issues) |
 
 ## Run locally
 
