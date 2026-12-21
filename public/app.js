@@ -220,7 +220,7 @@ async function translate() {
     display();
     setStatus(
       p.llm?.used
-        ? "Translated with AI."
+        ? (p.analysis?.cached ? "From your translation memory." : "Translated with AI.")
         : p.llm?.requested
           ? fallback(p.llm.reason)
           : "Translated with the grammar.",
