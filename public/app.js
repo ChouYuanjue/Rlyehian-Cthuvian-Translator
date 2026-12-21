@@ -13,6 +13,18 @@ const highTitle = document.querySelector("#highTitle");
 const analysisTitle = document.querySelector("#analysisTitle");
 const notesPane = document.querySelector(".notes-pane");
 const llmToggle = document.querySelector("#llmToggle");
+const llmAccessRow = document.querySelector("#llmAccessRow");
+const llmAccessCode = document.querySelector("#llmAccessCode");
+let standalone = null;
+fetch("/api/capabilities", { headers: { Accept: "application/json" } }).then(async response => {
+  if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
+  const value = await response.json();
+  if (typeof value.protectedModel !== "boolean") return;
+  standalone = value;
+  llmToggle.checked = false;
+  llmToggle.disabled = !standalone.protectedModel;
+  llmToggle.dispatchEvent(new Event("change"));
+}).catch(() => {});
 
 const samples = {
   "en-to-rc": "The scholar wrote a book about the hidden city.",
@@ -38,6 +50,8 @@ document.querySelector("#sampleBtn").addEventListener("click", () => {
 
 document.querySelector("#translateBtn").addEventListener("click", translate);
 llmToggle.addEventListener("change", () => {
+  llmAccessRow.hidden = !standalone?.protectedModel || !llmToggle.checked;
+  if (!llmToggle.checked) llmAccessCode.value = "";
   document.querySelector("#translateBtn").textContent = llmToggle.checked ? "Translate with AI" : "Translate with rules";
   setStatus("Ready");
 });
@@ -62,6 +76,10 @@ async function translate() {
   setStatus("Working");
   try {
     const headers = { "Content-Type": "application/json" };
+    if (llmToggle.checked && standalone?.protectedModel) {
+      if (!llmAccessCode.value.trim()) { setStatus("Enter the AI access code"); llmAccessCode.focus(); return; }
+      headers["x-rc1-llm-gate"] = llmAccessCode.value.trim();
+    }
     const response = await fetch("/api/translate", {
       method: "POST",
       headers,
@@ -83,6 +101,7 @@ async function translate() {
       highOutput.value = payload.high || "";
     }
     analysis.textContent = JSON.stringify({ ...(payload.analysis || {}), llm: payload.llm || null }, null, 2);
+    if (payload.llm?.reason === "llm_gate_required") { setStatus("Invalid AI access code; rule-based result shown"); return; }
     setStatus(payload.llm?.used ? "AI translation" : payload.llm?.requested ? "Rule-based result (AI unavailable)" : state.direction === "rc-to-en" ? "Glossed" : "Rule-based result");
   } catch (error) {
     setStatus("Error");

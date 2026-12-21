@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nglui | R’lyehian Translator</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -25,6 +26,10 @@
         <label class="toggle">
           <input id="llmToggle" type="checkbox" checked />
           <span>Use AI: Translate sends this text to the configured model. Uncheck for rules only.</span>
+        </label>
+        <label id="llmAccessRow" class="toggle" hidden>
+          <span>AI access code</span>
+          <input id="llmAccessCode" type="password" autocomplete="off" spellcheck="false" />
         </label>
 
       </section>
