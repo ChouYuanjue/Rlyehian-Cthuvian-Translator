@@ -20,6 +20,18 @@ env.LLM_REQUIRE_GATE = String(!publicAI);
 env.LLM_GATE_TOKEN = gate;
 const { default: translate } = await import("../netlify/functions/translate.mjs");
 
+let translationMemory;
+const stateDir = env.NGLUI_STATE_DIR || env.STATE_DIRECTORY;
+if (stateDir) {
+  try {
+    const { openTranslationMemory } = await import("../lib/translation-memory.mjs");
+    translationMemory = openTranslationMemory(stateDir, { namespace: env.LLM_MODEL || "" });
+  } catch {
+    // An optional fail-open cache must not prevent the translator from starting.
+    console.warn("Nglui translation memory could not be opened.");
+  }
+}
+
 const staticFiles = new Map();
 for (const [route, file, type] of [
   ["/", "index.html", "text/html; charset=utf-8"],
@@ -101,8 +113,8 @@ const server = createServer(async (req, res) => {
     let modelAuthorized = requested && hasKey && text.trim() && text.length <= (Number.parseInt(env.MAX_INPUT_CHARS || "2000", 10) || 2000);
     let blockedReason = hasKey ? "llm_gate_required" : "llm_disabled";
     const now = Date.now();
+    const forwardedClient = publicHost ? cloudflareClient(req.headers["cf-connecting-ip"]) : null;
     if (modelAuthorized && publicAI) {
-      const forwardedClient = publicHost ? cloudflareClient(req.headers["cf-connecting-ip"]) : null;
       blockedReason = !forwardedClient ? "llm_public_proxy_required" : publicLimit(forwardedClient, now) ? null : "llm_rate_limited";
       modelAuthorized = !blockedReason;
     } else if (modelAuthorized) {
@@ -116,14 +128,19 @@ const server = createServer(async (req, res) => {
     }
     if (modelAuthorized && !publicAI) inFlight++;
     try {
+      const direction = body.direction === "rc-to-en" ? "rc-to-en" : "en-to-rc";
+      const memory = modelAuthorized ? translationMemory?.forClient(forwardedClient || req.socket.remoteAddress || "local") : null;
+      const cached = memory?.get(direction, text);
+      if (cached) return json(200, cached);
       const response = await translate(new Request(`${origin}/api/translate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(modelAuthorized && !publicAI ? { "x-rc1-llm-gate": gate } : {}) },
         body: JSON.stringify({ ...body, useLlm: modelAuthorized })
-      }));
+      }), memory);
       const data = await response.json();
       if (response.ok && requested && !modelAuthorized) data.llm = { requested: true, used: false, reason: blockedReason };
-      return json(response.status, data);
+      const result = response.ok && memory ? memory.save(direction, text, data) : data;
+      return json(response.status, result);
     } finally {
       if (modelAuthorized && !publicAI) inFlight--;
     }
