@@ -3,6 +3,8 @@ import { clauseGuide, clauseHintsForEnglish, missingClauseForms } from "./clause
 import { vocabularyForEnglish } from "./lexical-anchors.mjs";
 import { cleanTranslation, completeTranslation, missingSpans, outputTokenBudget, protectedSpans } from "./model-translation.mjs";
 
+import { countedHeads, droppedCounts } from "./cardinals.mjs";
+
 const grammarWords = new Set("a an the do does did to with in into at on by as of for from about concerning".split(" "));
 const roles = new Set(["subject", "object", "to", "from", "in", "with", "by", "into", "about"]);
 const lex = text => text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || [];
@@ -30,6 +32,7 @@ export async function planSentence(text, learned = {}) {
   if (!lex(text).length) return { reason: "no_words" };
   const hints = vocabularyForEnglish(text, learned);
   const clauseHints = clauseHintsForEnglish(text);
+  const counts = countedHeads(text, {...hints.reversible, ...hints.terms});
   const messages = [{
     role: "system",
     content: forwardGuide
@@ -37,6 +40,7 @@ export async function planSentence(text, learned = {}) {
       + "\nEstablished verb forms in the passage; use them where their sense matches: " + JSON.stringify(hints.verbs)
       + "\nAdditional reversible dictionary headwords for this passage (an inflected input maps to its stem): " + JSON.stringify(hints.reversible)
       + "\nCopy these exact identifiers or numbers into both readings: " + JSON.stringify(protectedSpans(text))
+      + (counts.length ? "\nCounted noun phrases: put the exact numeral directly before its noun in both registers. Preserve who gets which quantity: " + JSON.stringify(counts) : "")
       + (clauseHints.length ? "\nActive clause/event markers for this passage: " + JSON.stringify(clauseHints.map(({ rc, en }) => [rc, en])) : "")
   }, { role: "user", content: text }];
   const signal = AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS) || 15000);
@@ -46,7 +50,9 @@ export async function planSentence(text, learned = {}) {
   const build = directRendering(text, first.output, learned);
   const lostClauses = build.result ? missingFromEitherRegister(clauseHints, build.result) : [];
   const leaks = build.result ? leakedVocabulary(hints.reversible, build.result) : [];
-  if (build.result && !lostClauses.length && !leaks.length) return build;
+  const countLoss = r => [...new Set([...droppedCounts(counts, r.low), ...droppedCounts(counts, r.high)])];
+  const lostCounts = build.result ? countLoss(build.result) : [];
+  if (build.result && !lostClauses.length && !leaks.length && !lostCounts.length) return build;
 
   // A valid structured plan from an older provider is still useful, but the
   // primary route does not require accounting for every English token as syntax.
@@ -55,6 +61,7 @@ export async function planSentence(text, learned = {}) {
   // Repair a missing clause relation, lost anchor or unusable JSON field once inside the same deadline.
   const repairNote = build.result ? [
     ...(lostClauses.length ? ["Restore these semantic relations without changing other meaning: " + JSON.stringify(lostClauses.map(({ rc, en }) => [rc, en]))] : []),
+    ...(lostCounts.length ? ["Restore each exact number before its own counted noun: " + JSON.stringify(lostCounts)] : []),
     ...(leaks.length ? ["Do not leave these English common words in the result. Use the corresponding known RC form or a faithful RC paraphrase: " + JSON.stringify(leaks)] : [])
   ].join("\n") : build.note;
   const repair = await completeTranslation([
@@ -65,7 +72,7 @@ export async function planSentence(text, learned = {}) {
   if (!repair.output) return build.result ? build : { reason: repair.reason };
   const revised = directRendering(text, repair.output, learned);
   if (!revised.result) return build.result ? build : { reason: revised.reason };
-  if (build.result && missingFromEitherRegister(clauseHints, revised.result).length + leakedVocabulary(hints.reversible, revised.result).length >= lostClauses.length + leaks.length) return build;
+  if (build.result && missingFromEitherRegister(clauseHints, revised.result).length + leakedVocabulary(hints.reversible, revised.result).length + countLoss(revised.result).length >= lostClauses.length + leaks.length + lostCounts.length) return build;
   return revised;
 }
 

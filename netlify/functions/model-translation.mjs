@@ -1,3 +1,4 @@
+import { numericReading } from "./cardinals.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
 // One bounded OpenAI-compatible JSON call, shared by both translation directions.
@@ -68,7 +69,8 @@ export function protectedSpans(source, reverse = false) {
 }
 
 export function missingSpans(source, translation, reverse = false) {
-  const output = normalized(translation);
+  const plain = normalized(translation);
+  const output = reverse ? plain + "\n" + numericReading(plain) : plain;
   return protectedSpans(source, reverse).filter(value => {
     const needle = normalized(value);
     // Rlyeh may be rendered in its attested spelling.

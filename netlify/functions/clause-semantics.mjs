@@ -20,12 +20,24 @@ const eventForms = [
   { rc: "ulh-hral", en: "rain, rainfall (water from air)" }
 ];
 
-const forms = [...clauseForms, ...eventForms];
+// A compositional clock: light, darkness or sun + phase. These are modern
+// Nglui conventions. A person's name Dawn or an abstract dawn is not a clock.
+const clockWords = [
+  { rc: "nythsuhnagl-hai'rhan", en: "sunrise, the sun rising", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:sunrise|sunup)\b/iu, readings: /\b(?:sunrise|sunup|sun (?:rises?|rose|comes up|came up))\b/i },
+  { rc: "nythsuhnagl-ep'rhan", en: "sunset, the sun setting", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:sunset|sundown)\b/iu, readings: /\b(?:sunset|sundown|sun (?:sets?|set|goes down|went down|sinks?))\b/i },
+  { rc: "yll-rhan-hai'rhan", en: "dawn, first daylight", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:dawn|daybreak)\b/iu, readings: /\b(?:dawn|daybreak|first light|break of day)\b/i },
+  { rc: "yll-rhan-ep'rhan", en: "dusk, fading daylight", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:dusk)\b/iu, readings: /\b(?:dusk|twilight|fading light)\b/i },
+  { rc: "n'ghft-rhan-zhrn", en: "midnight, the middle of the night", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:midnight)\b/iu, readings: /\b(?:midnight|middle of the night|twelve at night)\b/i },
+  { rc: "yll-rhan-zhrn", en: "noon, midday", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:noon|midday)\b/iu, readings: /\b(?:noon|midday|middle of the day|twelve in the afternoon)\b/i },
+  { rc: "n'ghft-rhan-hai'rhan", en: "nightfall, onset of night", source: /\b(?:at|by|past|till|towards?|near|before|after|until|since|from|through|around)\s+(?:nightfall)\b/iu, readings: /\b(?:nightfall|onset of night|night falls|night fell)\b/i },
+];
+
+const forms = [...clauseForms, ...eventForms, ...clockWords];
 
 export const CLAUSE_READINGS = Object.fromEntries(forms.map(({ rc, en }) => [rc, en]));
 
 export const clauseGuide = [
-  "Use these shared, distinct morphemes in both registers for dependent clauses and event boundaries: " + JSON.stringify(CLAUSE_READINGS),
+  "Use these shared, distinct morphemes in both registers for dependent clauses, event boundaries and times of day: " + JSON.stringify(CLAUSE_READINGS),
   "Place a clause marker immediately before its entire dependent clause. Keep the linked main and dependent clauses, their original temporal direction or condition, and scope of negation. Especially distinguish a negative main clause from a positive dependent event; na negates its own clause.",
   "Use ep'rhan for an event that ceases or ends, not na fhtagn (which means not to wait/dream). Use hai'rhan for its onset. Mark past with nafl' as needed and keep the event subject. A cause is not a purpose or deadline.",
   "Bare digits already express exact counts. Do not add ghrath ('many') to an exact count as if it were a plural marker."
