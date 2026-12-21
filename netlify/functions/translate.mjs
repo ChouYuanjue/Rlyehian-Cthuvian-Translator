@@ -1,3 +1,4 @@
+import { planSentence } from "./sentence-plan.mjs";
 import { getStore } from "@netlify/blobs";
 import {
   TERMS,
@@ -74,24 +75,25 @@ async function handleTranslate(request) {
   }
 
   const learnedTerms = await readLearnedTermsForText(text);
-  let result = translateDeterministic(text, learnedTerms);
   let llm = { requested: wantsLlm, used: false, reason: "not_requested" };
-
   if (wantsLlm) {
     const allowed = await safeLlmAllowed(request);
-    if (!allowed.ok) {
-      llm = { requested: true, used: false, reason: allowed.reason };
-    } else {
-      const assisted = await maybeAssistUnknownTerms(text, learnedTerms, result);
-      if (assisted.used) {
-        result = translateDeterministic(text, { ...learnedTerms, ...assisted.learnedTerms });
-        llm = { requested: true, used: true, accepted_terms: assisted.acceptedTerms };
-      } else {
-        llm = { requested: true, used: false, reason: assisted.reason };
+    if (allowed.ok) {
+      const planned = await planSentence(text, learnedTerms);
+      if (planned.result) {
+        return json({ ...planned.result, llm: { requested: true, used: true, mode: "sentence_plan" } });
       }
+      llm = { requested: true, used: false, reason: planned.reason, mode: "local_recovery" };
+    } else llm = { requested: true, used: false, reason: allowed.reason };
+  }
+  let result = translateDeterministic(text, learnedTerms);
+  if (llm.mode === "local_recovery") {
+    const assisted = await maybeAssistUnknownTerms(text, learnedTerms, result);
+    if (assisted.used) {
+      result = translateDeterministic(text, { ...learnedTerms, ...assisted.learnedTerms });
+      llm.accepted_terms = assisted.acceptedTerms;
     }
   }
-
   return json({ ...result, llm });
 }
 
@@ -145,7 +147,7 @@ async function maybeAssistUnknownTerms(text, learnedTerms, deterministicResult =
   const acceptedTerms = [];
   const learned = {};
 
-  const entries = await Promise.all(unknownTerms.map((unknown) => assistOneUnknownTerm(unknown, text)));
+  const entries = await Promise.all(unknownTerms.map((unknown) => assistOneUnknownTerm(unknown)));
   for (const entry of entries) {
     if (!entry?.source) continue;
     learned[normalizeEnglish(entry.source)] = entry;
@@ -157,7 +159,7 @@ async function maybeAssistUnknownTerms(text, learnedTerms, deterministicResult =
   return { used: true, learnedTerms: learned, acceptedTerms };
 }
 
-async function assistOneUnknownTerm(unknown, context) {
+async function assistOneUnknownTerm(unknown) {
   const generated = generatedCommonTermFor(unknown);
   if (generated) {
     return {
@@ -184,27 +186,19 @@ async function assistOneUnknownTerm(unknown, context) {
       accepted_at: new Date().toISOString()
     };
   }
-  const proposal = await proposeTerm(unknown, context);
+  const proposal = fallbackProposal(unknown);
   const validated = validateTermProposal(proposal);
   if (!validated.ok) return null;
 
   const entry = {
     source: unknown,
     rc: validated.term,
-    strategy: validated.strategy === "llm_coined_surface" ? "llm_coined_surface" : "llm_assisted_semantic_compound",
+    strategy: validated.strategy === "llm_coined_surface" ? "local_coined_surface" : "local_semantic_compound",
     components: proposal.selected_roots,
     literal_gloss: proposal.literal_gloss || proposal.selected_roots.join("-"),
     language_version: "RC-1.0",
     accepted_at: new Date().toISOString()
   };
-
-  const store = registryStore();
-  if (store) {
-    const termKey = `terms/${canonicalTermKey(normalizeTermBase(unknown))}.json`;
-    await store.setJSON(termKey, entry, { onlyIfNew: true }).catch(() => {});
-    const reverseKey = `reverse/${canonicalTermKey(normalizeTermBase(entry.rc))}.json`;
-    await store.setJSON(reverseKey, entry, { onlyIfNew: true }).catch(() => {});
-  }
 
   return entry;
 }
@@ -248,80 +242,6 @@ function isAssistCandidate(term, learnedTerms) {
   if (generatedCommonTermFor(lower) || onlineLightweightTermFor(lower)) return true;
   if (Object.values(ROOT_SURFACES).includes(lower)) return false;
   return true;
-}
-
-async function proposeTerm(term, context) {
-  if (!process.env.LLM_API_KEY || !process.env.LLM_MODEL) {
-    return fallbackProposal(term);
-  }
-  if (process.env.LLM_TERM_DECOMPOSITION_ENABLED === "false") {
-    return fallbackProposal(term);
-  }
-
-  const baseUrl = (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-  let response;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), Number.parseInt(process.env.LLM_TERM_TIMEOUT_MS || "3000", 10));
-  try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.LLM_API_KEY}`
-    },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: process.env.LLM_MODEL,
-        temperature: 0,
-        top_p: 1,
-        max_tokens: 256,
-        response_format: { type: "json_object" },
-        messages: [
-          {
-            role: "system",
-            content: "You are a constrained RC-1 term decomposition module. Return only JSON. Do not invent surface Cthuvian. Choose only from root IDs provided."
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              task: "TERM_DECOMPOSITION",
-              source_term: term,
-              context,
-              known_rc1_roots: ROOT_SURFACES,
-              policy: {
-                prefer_known_roots: true,
-                if_roots_are_insufficient: process.env.LLM_ALLOW_COINED_TERMS === "true"
-                  ? "Return no selected_roots, set needs_new_root true, and provide a coined_surface that looks like RC-1, contains apostrophes or clusters such as cth/fht/mgl/ngl/th/gh/kh/sh, and does not preserve English spelling."
-                  : "Use the nearest existing root paraphrase. Do not set needs_new_root true."
-              },
-              required_shape: {
-                source_term: "string",
-                concept_type: "object|person|place|instrument|abstract|event",
-                selected_roots: ["ROOT_ID"],
-                literal_gloss: "string",
-                needs_new_root: false,
-                coined_surface: "optional string, only when selected_roots is empty and needs_new_root is true"
-              }
-            })
-          }
-        ]
-      })
-    });
-  } catch {
-    clearTimeout(timeout);
-    return fallbackProposal(term);
-  }
-  clearTimeout(timeout);
-
-  if (!response.ok) return fallbackProposal(term);
-  const payload = await response.json().catch(() => null);
-  const content = payload?.choices?.[0]?.message?.content;
-  if (!content) return fallbackProposal(term);
-  try {
-    return normalizeProposal(term, JSON.parse(content));
-  } catch {
-    return fallbackProposal(term);
-  }
 }
 
 async function smoothReverseGloss({ source, gloss, analysis }) {
@@ -396,26 +316,6 @@ function shouldSkipReverseLlm(text, analysis) {
   return String(text || "").length > maxChars || (analysis?.analyses || []).length > maxTokens;
 }
 
-function normalizeProposal(term, proposal) {
-  const lower = normalizeEnglish(term);
-  if (!proposal || typeof proposal !== "object") return fallbackProposal(term);
-  if (proposal.needs_new_root && process.env.LLM_ALLOW_COINED_TERMS !== "true") return fallbackProposal(term);
-  let roots = Array.isArray(proposal.selected_roots) ? proposal.selected_roots : [];
-  if (lower.includes("camera")) {
-    if (!roots.includes("MNAHN") || !roots.includes("FMAGL")) return fallbackProposal(term);
-  }
-  if (proposal.concept_type === "instrument") {
-    if (!roots.includes("FMAGL")) {
-      roots = [...roots, "FMAGL"];
-      proposal = { ...proposal, selected_roots: roots };
-    }
-  }
-  if (roots.length === 1 && roots[0] === "FMAGL" && !/(tool|machine|device|instrument)/.test(lower)) {
-    return fallbackProposal(term);
-  }
-  return proposal;
-}
-
 function fallbackProposal(term) {
   const lower = normalizeEnglish(term);
   if (lower.includes("scope") || lower.includes("micro")) {
@@ -427,7 +327,7 @@ function fallbackProposal(term) {
   if (process.env.LLM_ALLOW_COINED_TERMS === "true") {
     return { source_term: term, concept_type: "object", selected_roots: [], literal_gloss: "coined RC-1 surface", needs_new_root: true, coined_surface: deterministicCoinedSurface(term) };
   }
-  return { source_term: term, concept_type: "object", selected_roots: ["FMAGL"], literal_gloss: "tool/object", needs_new_root: false };
+  return null; // Unknown is preferable to silently translating every noun as "tool".
 }
 
 function isOverGenericLearnedTerm(item) {

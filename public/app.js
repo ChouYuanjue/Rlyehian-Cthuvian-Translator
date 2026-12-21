@@ -37,7 +37,10 @@ document.querySelector("#sampleBtn").addEventListener("click", () => {
 });
 
 document.querySelector("#translateBtn").addEventListener("click", translate);
-llmToggle.addEventListener("change", () => setStatus("Ready"));
+llmToggle.addEventListener("change", () => {
+  document.querySelector("#translateBtn").textContent = llmToggle.checked ? "Translate with AI" : "Translate with rules";
+  setStatus("Ready");
+});
 
 document.querySelectorAll(".copy").forEach((button) => {
   button.addEventListener("click", async () => {
@@ -74,13 +77,13 @@ async function translate() {
     }
     if (state.direction === "rc-to-en") {
       lowOutput.value = payload.low || "";
-      highOutput.value = payload.llm?.translation || (llmToggle.checked ? "LLM translation unavailable." : "Enable Request LLM assist for a natural English rendering.");
+      highOutput.value = payload.llm?.translation || (llmToggle.checked ? "LLM translation unavailable." : "Enable AI translation for a natural English rendering.");
     } else {
       lowOutput.value = payload.low || "";
       highOutput.value = payload.high || "";
     }
     analysis.textContent = JSON.stringify({ ...(payload.analysis || {}), llm: payload.llm || null }, null, 2);
-    setStatus(payload.llm?.used ? "LLM assisted" : state.direction === "rc-to-en" ? "Glossed" : "Deterministic");
+    setStatus(payload.llm?.used ? "AI translation" : payload.llm?.requested ? "Rule-based result (AI unavailable)" : state.direction === "rc-to-en" ? "Glossed" : "Rule-based result");
   } catch (error) {
     setStatus("Error");
     analysis.textContent = JSON.stringify({ error: error.message }, null, 2);

@@ -27,7 +27,8 @@ test("LLM-assisted EN to RC coins ordinary unknowns but leaves acronyms sealed",
     }));
     const payload = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(payload.llm.used, true);
+    assert.equal(payload.llm.used, false);
+    assert.equal(payload.llm.reason, "provider_not_configured");
     assert.deepEqual(payload.llm.accepted_terms.map((term) => term.source), ["blorptastic", "quendle"]);
     assert.doesNotMatch(payload.low, /zha'bhu-lla-u-rha/);
     assert.match(payload.low, /zha'/);
@@ -65,7 +66,8 @@ test("LLM-assisted EN to RC replaces sealed ordinary object terms", async () => 
     }));
     const payload = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(payload.llm.used, true);
+    assert.equal(payload.llm.used, false);
+    assert.equal(payload.llm.reason, "provider_not_configured");
     assert.deepEqual(payload.llm.accepted_terms.map((term) => term.source), ["segmentation"]);
     assert.doesNotMatch(payload.low, /zha'/);
   } finally {

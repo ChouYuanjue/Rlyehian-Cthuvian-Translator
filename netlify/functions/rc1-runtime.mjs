@@ -801,3 +801,24 @@ function unsealText(text) {
     return null;
   }
 }
+
+export function realizePlannedClause(clause, args, learnedTerms) {
+  const resolved = [];
+  for (const { role, words, roots } of args) {
+    const suffix = role === "subject" ? "yr" : role === "object" ? "ef" : PREPOSITIONS[role];
+    let arg = phraseToArgument(words, role, suffix, learnedTerms);
+    if (!arg) return null;
+    // Propose compounds only for unresolved material; registered forms and acronyms win.
+    if (arg.rc.includes("zha'") && Array.isArray(roots) && roots.length && !words.some(isAcronym)) {
+      if (!roots.every(r => typeof r === "string" && Object.hasOwn(ROOT_SURFACES, r))) return null;
+      const term = validateTermProposal({ selected_roots: roots });
+      if (!term.ok) return null;
+      arg = { ...arg, rc: term.term, strategy:"sentence_compound", components:roots, term_surface:term.term };
+    }
+    if (role === "about") arg.rc = "l'" + arg.rc;
+    resolved.push(arg);
+  }
+  const ir = { predicate:clause.predicate, tam:clause.tam, polarity:clause.polarity, arguments:resolved, source:clause.parts.map(p=>p.text).join(" ") };
+  const low = applyPhonology(realizeLow(ir));
+  return { ir, low, high: compressHigh(low) };
+}
