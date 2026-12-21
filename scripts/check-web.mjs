@@ -124,6 +124,8 @@ try {
   for (const mobile of [false, true]) {
     const width = mobile ? 390 : 1280,
       height = mobile ? 844 : 900;
+    await cmd("Network.setCacheDisabled", { cacheDisabled: mobile });
+    if (mobile) await cmd("Network.setUserAgentOverride", {userAgent:"Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"});
     await cmd("Emulation.setDeviceMetricsOverride", {
       width,
       height,
