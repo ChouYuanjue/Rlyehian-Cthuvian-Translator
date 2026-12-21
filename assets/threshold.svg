@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 275" role="img" aria-labelledby="title desc">
+  <title id="title">Crossing the threshold</title>
+  <desc id="desc">A typographic plate for ph’nglui. Nglui reads ph’ as beyond and nglui as threshold.</desc>
+  <rect width="820" height="275" rx="5" fill="#f4f1e8"/>
+  <g fill="none" stroke="#66766b" stroke-width="1">
+    <path d="M39 30h742M39 244h742" opacity=".45"/>
+    <path d="M63 171v8h107v-8m24 0v8h176v-8" opacity=".8"/>
+  </g>
+  <g fill="#375d54" font-family="system-ui, sans-serif" font-size="16">
+    <text x="63" y="213">beyond</text>
+    <text x="194" y="213">gate · threshold</text>
+  </g>
+  <g font-family="Georgia, Liberation Serif, serif" font-size="82">
+    <text x="62" y="148" fill="#375d54">ph’</text>
+    <text x="189" y="148" fill="#22322d">nglui</text>
+  </g>
+  <g transform="translate(569 54)" fill="none" stroke="#375d54" stroke-width="1.3">
+    <path d="M51 132V24l60-24 61 24v108m-121 0h34m53 0h34" opacity=".95"/>
+    <path d="M83 132V46l28-12 28 12v86" opacity=".6"/>
+    <path d="M0 107h190m-8-6 8 6-8 6" opacity=".78"/>
+    <path d="M12 116h149M28 123h117" opacity=".32"/>
+  </g>
+</svg>

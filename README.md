@@ -1,61 +1,50 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/nglui-mark-dark.svg">
-    <img src="assets/nglui-mark.svg" width="68" height="68" alt="Nglui threshold mark">
-  </picture>
-</p>
+# Nglui
 
-<h1 align="center">Nglui</h1>
+*An executable grammar for the language of R’lyeh.*
 
-<p align="center"><strong>An executable grammar for the language of R’lyeh.</strong></p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/threshold-dark.svg">
+  <img src="assets/threshold.svg" width="820" alt="Nglui reads ph’nglui as beyond the threshold">
+</picture>
 
-<p align="center">
-  <a href="https://rlyehian-cthuvian-translator.netlify.app/">Try the translator</a> ·
-  <a href="docs/LANGUAGE_SPEC.md">Read the grammar</a> ·
-  <a href="docs/ARCHITECTURE.md">Architecture</a><br>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-31585B?style=flat-square" alt="Python 3.10 or later"></a>
-  <a href="docs/LANGUAGE_SPEC.md"><img src="https://img.shields.io/badge/Language-R%E2%80%99lyehian-31585B?style=flat-square" alt="R’lyehian"></a>
-</p>
+> Ph’nglui mglw’nafh Cthulhu R’lyeh wgah’nagl fhtagn.
 
-Lovecraft gives us an incantation. What would the next sentence be?
+The incantation is attested in [*The Call of Cthulhu*](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx). The plate shows **a reading adopted by Nglui**, not a gloss supplied by Lovecraft. *Nglui*, “gate” or “threshold,” is the project’s name and its starting point: what can we write on the other side of the surviving phrase?
 
-Nglui turns English into two registers of R’lyehian: one marks grammatical roles explicitly; the other compresses them into a literary form. Read the results side by side, then turn them back into a gloss to see what each word can mean.
+**[Open the translator](https://rlyehian-cthuvian-translator.netlify.app/)** · [Read the incantation](docs/INCANTATION.md) · [Explore the grammar](docs/LANGUAGE_SPEC.md)
 
-## One sentence, two registers
+## Read a word
 
-| | Sentence |
-| :-- | :-- |
-| English | I do not know everything. |
-| Explicit | `Ya-yr na kadishtu nilgh'ri-ef` |
-| Literary | `Ya na kadishtu nilgh'ri` |
+In the fiction, the speaker gives the incantation an English rendering. A dictionary does something different: it leaves the possible readings of a word visible.
 
-The role endings disappear; the negation stays. In the explicit register, `-yr` marks the subject and `-ef` marks the object. The literary register can leave those roles to context. The two forms follow from a grammatical decision, not two different style prompts.
+| Form | Reading used by Nglui |
+| :--- | :--- |
+| `ph’nglui` | beyond the threshold; dead |
+| `wgah’nagl` | a place of dwelling |
+| `fhtagn` | wait, dream, lie dormant |
 
-## Read the incantation back
+Waiting, dreaming, and lying dormant need not name different states in the fiction. The reverse tool returns a **gloss** rather than quietly deciding which English sentence you meant. [Read the notes on the source and the gloss →](docs/INCANTATION.md)
 
-> ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn
+## Write the next sentence
 
-In [Lovecraft’s text](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx) the sentence receives a literary translation. In [Nglui’s lexicon](docs/LANGUAGE_SPEC.md#core-roots), `fhtagn` carries a range: *wait, dream, lie dormant*. A gloss exposes those readings rather than choosing a single English sentence for you.
+> I do not know everything.
 
-The name comes from **nglui**, *gate* or *threshold* in the project's vocabulary. It is the root that appears inside `ph'nglui`, the opening word of the incantation.
+| Register | Rendering |
+| :--- | :--- |
+| **Explicit** | `Ya-yr na kadishtu nilgh'ri-ef` |
+| **Literary** | `Ya na kadishtu nilgh'ri` |
 
-## A language you can inspect
+The endings disappear; the negation stays. In the explicit version, `-yr` marks the subject and `-ef` the object. The literary form can leave both roles to context. Both are generated from the same analysis rather than by asking a model for two styles of vaguely alien text.
 
-Nglui starts from phrases in the fiction and makes the additional choices a working language needs: how to mark roles, form new compounds, and vary a sentence by register. The [specification](docs/LANGUAGE_SPEC.md) describes those choices with examples; [lexemes](data/lexemes.yaml) and [affixes](data/affixes.yaml) make them concrete. The project treats literary source phrases, community readings, and its own extensions as distinct kinds of evidence.
+In the translator, start with a line from your scene. Compare its two registers, then gloss the one you prefer. The explicit rendering is a useful note for your future self; the literary rendering is the one you may want your characters to say.
 
-The translation pipeline separates **interpreting the source**, **realizing the grammar**, and **explaining the result**. Lexical entries supply reusable terms. The grammar places role, tense, and polarity markers. In the other direction, the glossing engine shows candidate readings instead of pretending the literary form determines a unique reconstruction.
+## Use the grammar as a tool
 
-### Where the model fits
+Nglui combines a small literary source corpus, community readings, and new rules for writing beyond the surviving material. The [specification](docs/LANGUAGE_SPEC.md) explains how roles, polarity, and word formation work. The [lexemes](data/lexemes.yaml) and [affixes](data/affixes.yaml) carry those decisions into the implementation.
 
-In the web translator, the AI route plans whole sentences. It can resolve a paraphrase even when the original English verb is absent from the rule engine’s verb table. The runtime checks the plan against the source and realizes both registers with the project’s morphology; the model does not invent the output format. Existing dictionary forms take precedence, and ordinary translation does not write visitor text into the shared lexicon. Use the rule-only option to translate without sending text to a model.
+The web translator’s AI route interprets the **whole sentence** and proposes a structured plan. The grammar realizes both registers from that plan, retaining existing dictionary forms when they apply. The rule-only translator and glossing engine remain usable without a model. This separation gives writers an inspectable result and gives language designers a place to change the rules without changing the prose prompt.
 
-[Sentence planning](netlify/functions/sentence-plan.mjs) · [Runtime](netlify/functions/rc1-runtime.mjs) · [Web tests](tests-js/sentence-plan.test.mjs)
-
-### A writer’s workflow
-
-1. Translate a line of dialogue and compare the two registers.
-2. Gloss the rendering to see which roles or readings are explicit.
-3. Keep the formal version in your notes; use the condensed version in the scene.
+[Sentence planner](netlify/functions/sentence-plan.mjs) · [Grammar runtime](netlify/functions/rc1-runtime.mjs) · [Reverse glossing design](docs/ARCHITECTURE.md)
 
 ## Run locally
 
