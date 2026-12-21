@@ -37,7 +37,10 @@ const staticFiles = new Map();
 for (const [route, file, type] of [
   ["/", "index.html", "text/html; charset=utf-8"],
   ["/styles.css", "styles.css", "text/css; charset=utf-8"],
-  ["/app.js", "app.js", "text/javascript; charset=utf-8"]
+  ["/app.js", "app.js", "text/javascript; charset=utf-8"],
+  ["/fonts/ebg-v33-roman.woff2", "fonts/ebg-v33-roman.woff2", "font/woff2"],
+  ["/fonts/ebg-v33-italic.woff2", "fonts/ebg-v33-italic.woff2", "font/woff2"],
+  ["/fonts/OFL-EBGaramond.txt", "fonts/OFL-EBGaramond.txt", "text/plain; charset=utf-8"]
 ]) {
   staticFiles.set(route, [await readFile(new URL(`../public/${file}`, import.meta.url)), type]);
 }
