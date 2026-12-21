@@ -112,7 +112,7 @@ async function readJsonResponse(response) {
 
 function syncWorkspaceMode() {
   const reverse = state.direction === "rc-to-en";
-  sourceTitle.textContent = reverse ? "RC-1" : "English";
+  sourceTitle.textContent = reverse ? "R’lyehian" : "English";
   lowTitle.textContent = reverse ? "Literal Gloss" : "Low Register";
   highTitle.textContent = reverse ? "LLM Translation" : "High Register";
   analysisTitle.textContent = "Analysis";
