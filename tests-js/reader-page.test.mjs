@@ -16,7 +16,7 @@ test("asset-slot mistakes fail at startup instead of shipping unstyled HTML",()=
 
 test("the folio is usable without remote artwork and hosts its webfont with its license", async () => {
   const html = readerPage(page, css, js);
-  assert.match(html, /<svg class="illumination"/);
+  assert.match(html, /<figure class="epigraph"/);
   assert.match(html, /href="#sourceText"/);
   assert.match(html, /label for="sourceText"/);
   assert.doesNotMatch(css, /url\(["']?https?:/);

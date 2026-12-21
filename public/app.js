@@ -236,4 +236,5 @@ async function translate() {
   }
 }
 run.onclick = translate;
+$('a[href="#notes"]').onclick = () => { $("#notes").open = true; };
 sync();
