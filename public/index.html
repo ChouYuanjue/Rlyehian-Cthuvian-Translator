@@ -3,72 +3,291 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nglui | R’lyehian Translator</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#102e2c" />
+    <meta
+      name="description"
+      content="Translate between English and R’lyehian. Write an incantation in two registers, or read its natural English and literal gloss."
+    />
+    <title>Nglui · The R’lyehian translator</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <main class="shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">R’lyehian Translator</p>
-          <h1>Nglui</h1>
+    <a class="skip" href="#sourceText">Skip to translator</a>
+    <main class="page">
+      <header class="masthead">
+        <div class="brand">
+          <div class="kicker">
+            <svg viewBox="0 0 28 26" focusable="false" aria-hidden="true">
+              <path
+                d="M6 23V5l14-2 2 20M2 18h23m-5-5 5 5-5 5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              /></svg
+            >The R’lyehian translator
+          </div>
+          <h1>Nglui<span aria-hidden="true">.</span></h1>
+          <p>Write to the sunken city. Read what comes back.</p>
         </div>
-        <div class="status" id="status">Ready</div>
+        <svg
+          class="etching"
+          viewBox="0 0 440 178"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id="fade">
+              <stop stop-color="white" stop-opacity="0" />
+              <stop offset=".15" stop-color="white" />
+              <stop offset=".9" stop-color="white" />
+              <stop offset="1" stop-color="white" stop-opacity="0" />
+            </linearGradient>
+            <mask id="edge">
+              <path fill="url(#fade)" d="M0 0h440v178H0z" />
+            </mask>
+            <pattern
+              id="hatch"
+              width="4"
+              height="4"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(19)"
+            >
+              <path d="M0 0v4" stroke="#83a29a" stroke-width=".8" />
+            </pattern>
+          </defs>
+          <g mask="url(#edge)" fill="none" stroke-linejoin="round">
+            <g stroke="#84988c" stroke-width=".6" opacity=".65">
+              <circle cx="285" cy="82" r="62" />
+              <circle cx="285" cy="82" r="56" />
+              <circle cx="285" cy="82" r="45" />
+              <path d="M285.00 24.00 L285.00 17.00" />
+              <path d="M296.32 25.11 L297.10 21.19" />
+              <path d="M307.20 28.41 L308.73 24.72" />
+              <path d="M317.22 33.77 L319.45 30.45" />
+              <path d="M326.01 40.99 L330.96 36.04" />
+              <path d="M333.23 49.78 L336.55 47.55" />
+              <path d="M338.59 59.80 L342.28 58.27" />
+              <path d="M341.89 70.68 L345.81 69.90" />
+              <path d="M343.00 82.00 L350.00 82.00" />
+              <path d="M341.89 93.32 L345.81 94.10" />
+              <path d="M338.59 104.20 L342.28 105.73" />
+              <path d="M333.23 114.22 L336.55 116.45" />
+              <path d="M326.01 123.01 L330.96 127.96" />
+              <path d="M317.22 130.23 L319.45 133.55" />
+              <path d="M307.20 135.59 L308.73 139.28" />
+              <path d="M296.32 138.89 L297.10 142.81" />
+              <path d="M285.00 140.00 L285.00 147.00" />
+              <path d="M273.68 138.89 L272.90 142.81" />
+              <path d="M262.80 135.59 L261.27 139.28" />
+              <path d="M252.78 130.23 L250.55 133.55" />
+              <path d="M243.99 123.01 L239.04 127.96" />
+              <path d="M236.77 114.22 L233.45 116.45" />
+              <path d="M231.41 104.20 L227.72 105.73" />
+              <path d="M228.11 93.32 L224.19 94.10" />
+              <path d="M227.00 82.00 L220.00 82.00" />
+              <path d="M228.11 70.68 L224.19 69.90" />
+              <path d="M231.41 59.80 L227.72 58.27" />
+              <path d="M236.77 49.78 L233.45 47.55" />
+              <path d="M243.99 40.99 L239.04 36.04" />
+              <path d="M252.78 33.77 L250.55 30.45" />
+              <path d="M262.80 28.41 L261.27 24.72" />
+              <path d="M273.68 25.11 L272.90 21.19" />
+              <path
+                stroke-dasharray="1 5"
+                d="M68 82h335M285 3v151M212 38l133 80M226 126l115-93"
+              />
+            </g>
+            <g stroke="#d8ba83" stroke-width="1.15">
+              <path
+                d="m160 34 4-5 5 2m-7 4 3-9m-7 5 12 2 M354 28v8m-4-4h8 M195 56l2-3 2 3-2 3z"
+              />
+              <circle cx="215" cy="18" r="1.2" />
+              <circle cx="381" cy="68" r="1" />
+              <circle cx="125" cy="66" r="1" />
+            </g>
+            <g stroke="#9cb4a7" stroke-width=".8" fill="url(#hatch)">
+              <path
+                d="m76 119 26-7 6-20 7 2-3 18 14-5 10-31 6 2-4 33 16-1 4-8 4 1-1 13 15-4 4-26 12-2-3 27 18-4 3-17 9 1-1 20 8 3 7-6 5 1 0 16H64z"
+              />
+              <path
+                d="m316 118 7-17 9 1 5 13 10-5 2-23 8-3 2 22 18 4 4-9 7 2-1 13 18 5H311z"
+              />
+            </g>
+            <g stroke="#d0bf94" stroke-width="1.5">
+              <path
+                fill="#153d3a"
+                d="m243 116 9-76 50-13 13 89-16-2-10-65-24 8-5 59z"
+              />
+              <path fill="url(#hatch)" d="m252 40 50-13-6 13-38 10-8 65-7 1z" />
+              <path d="m296 40 13 74m-51-64 7 7 24-8 7-9" />
+            </g>
+            <g stroke="#b7c6ac" stroke-width=".8" fill="#153d3a">
+              <path
+                d="M173 127c26-2 29-17 21-24-7-6-17-2-18 4-3-9 7-16 17-12 20 7 16 25-1 32"
+              />
+              <path
+                d="M319 129c23-4 47-14 51-34 2-12-9-18-14-8-2-13 10-17 17-8 13 16-1 38-20 48"
+              />
+              <path d="M323 129c24-5 47-18 49-34m-195 31c22-4 25-20 13-25" />
+            </g>
+            <g stroke="#90aba0" stroke-width=".8">
+              <path d="M12 123q37-9 70-4t72-2q34-8 68-1t71 0q41-9 84 3t67-2" />
+              <path
+                d="M-12 124 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0"
+              />
+              <path
+                d="M-12 128 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0"
+              />
+              <path
+                d="M-12 132 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0"
+              />
+              <path
+                d="M-12 136 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0"
+              />
+              <path
+                d="M-12 140 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0"
+              />
+              <path
+                d="M-12 144 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0"
+              />
+              <path
+                d="M-12 148 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0"
+              />
+              <path
+                d="M-12 152 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0"
+              />
+              <path
+                d="M-12 156 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0"
+              />
+              <path
+                d="M-12 160 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0"
+              />
+              <path
+                d="M-12 164 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0 q12 -3 24 0 t24 0 q12 -4 24 0 t24 0 q12 -5 24 0 t24 0 q12 -6 24 0 t24 0"
+              />
+            </g>
+            <path
+              d="M221 121q22-7 47-2t51-1m-65 9 23-1m-8 8 12-1"
+              stroke="#e7bd7c"
+              stroke-width="1.5"
+            />
+          </g>
+        </svg>
       </header>
-
-      <section class="toolbar" aria-label="Translation controls">
-        <div class="segmented" role="tablist" aria-label="Translation direction">
-          <button class="segment is-active" data-direction="en-to-rc">English to R’lyehian</button>
-          <button class="segment" data-direction="rc-to-en">R’lyehian to English</button>
+      <section class="desk" aria-label="Translator">
+        <div class="direction">
+          <div class="language">
+            <span class="eyeline">From</span><span id="fromLang">English</span>
+          </div>
+          <button
+            id="swap"
+            type="button"
+            aria-label="Swap translation direction"
+            title="Swap languages and use the current result"
+          >
+            <span aria-hidden="true">⇄</span>
+          </button>
+          <div class="language">
+            <span class="eyeline">To</span><span id="toLang">R’lyehian</span>
+          </div>
         </div>
-
-        <label class="toggle">
-          <input id="llmToggle" type="checkbox" checked />
-          <span>Use AI: Translate sends this text to the configured model. Uncheck for rules only.</span>
-        </label>
-        <label id="llmAccessRow" class="toggle" hidden>
-          <span>AI access code</span>
-          <input id="llmAccessCode" type="password" autocomplete="off" spellcheck="false" />
-        </label>
-
+        <div class="sheets">
+          <section class="manuscript">
+            <div class="foliohead">
+              <label for="sourceText">Original text</label
+              ><button type="button" class="minor" id="clear" hidden>
+                Clear
+              </button>
+            </div>
+            <textarea
+              id="sourceText"
+              maxlength="2000"
+              placeholder="Write or paste a line in English…"
+              spellcheck="true"
+              aria-describedby="privacy"
+            ></textarea>
+            <div class="examples">
+              <span>Try a line</span
+              ><button data-example="0" type="button">The hidden city</button
+              ><button data-example="1" type="button">A modern phrase</button>
+            </div>
+            <div class="actions">
+              <button class="primary" id="translateBtn" type="button">
+                Translate <span aria-hidden="true">→</span></button
+              ><label class="toggle"
+                ><input id="llmToggle" type="checkbox" checked /><span
+                  >Use AI</span
+                ></label
+              >
+            </div>
+            <label id="llmAccessRow" class="access" hidden
+              >AI access code<input
+                id="llmAccessCode"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+            /></label>
+            <p id="privacy">
+              AI sends this text to the translation model. Switch off for
+              grammar only.
+            </p>
+          </section>
+          <section
+            class="reading"
+            aria-label="Translation result"
+            aria-busy="false"
+          >
+            <div class="foliohead">
+              <h2>Translation</h2>
+              <button type="button" id="copyBtn" class="copy" disabled>
+                Copy
+              </button>
+            </div>
+            <div class="variants" role="group" aria-label="Choose a reading">
+              <button data-variant="0" type="button" aria-pressed="true">
+                Literary</button
+              ><button data-variant="1" type="button" aria-pressed="false">
+                Explicit
+              </button>
+            </div>
+            <div
+              class="translation"
+              id="output"
+              tabindex="0"
+              aria-label="Current translation"
+            ></div>
+            <p class="legend" id="legend"></p>
+            <div id="status" role="status" aria-live="polite"></div>
+          </section>
+        </div>
       </section>
-
-      <section class="workspace" aria-label="Translator workspace">
-        <article class="pane source-pane">
-          <div class="pane-head">
-            <h2 id="sourceTitle">English</h2>
-            <button id="sampleBtn" type="button">Sample</button>
-          </div>
-          <textarea id="sourceText" spellcheck="true">I do not know everything.</textarea>
-        </article>
-
-        <article class="pane">
-          <div class="pane-head">
-            <h2 id="lowTitle">Low Register</h2>
-            <button class="copy" type="button" data-copy="lowOutput">Copy</button>
-          </div>
-          <textarea id="lowOutput" readonly></textarea>
-        </article>
-
-        <article class="pane">
-          <div class="pane-head">
-            <h2 id="highTitle">High Register</h2>
-            <button class="copy" type="button" data-copy="highOutput">Copy</button>
-          </div>
-          <textarea id="highOutput" readonly></textarea>
-        </article>
-
-        <article class="pane notes-pane">
-          <div class="pane-head">
-            <h2 id="analysisTitle">Analysis</h2>
-            <button id="translateBtn" type="button">Translate with AI</button>
-          </div>
-          <pre id="analysis">{}</pre>
-        </article>
-      </section>
+      <details class="notes">
+        <summary>Translator’s notes</summary>
+        <div class="notebody">
+          <p>
+            <strong>Two ways to read.</strong> The literary register leaves some
+            endings implicit; the explicit register marks grammatical roles.
+            Translate in reverse for natural English or inspect the literal
+            gloss.
+          </p>
+          <p>
+            <strong>A constructed language.</strong> Nglui builds a working
+            grammar around the surviving incantation in Lovecraft’s fiction. Its
+            new vocabulary is part of this project.
+          </p>
+          <a
+            href="https://github.com/ChouYuanjue/Rlyehian-Cthuvian-Translator/blob/master/docs/LANGUAGE_SPEC.md"
+            >Read the grammar ↗</a
+          >
+        </div>
+      </details>
+      <footer>
+        <a href="https://github.com/ChouYuanjue/Rlyehian-Cthuvian-Translator"
+          >Nglui on GitHub ↗</a
+        >
+      </footer>
     </main>
-
     <script type="module" src="/app.js"></script>
   </body>
 </html>

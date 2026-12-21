@@ -1,148 +1,239 @@
-const state = {
-  direction: "en-to-rc",
+const $ = (selector) => document.querySelector(selector);
+const variants = [...document.querySelectorAll("[data-variant]")];
+const exampleButtons = [...document.querySelectorAll("[data-example]")];
+const source = $("#sourceText"),
+  output = $("#output"),
+  status = $("#status"),
+  run = $("#translateBtn"),
+  ai = $("#llmToggle"),
+  reading = $(".reading"),
+  access = $("#llmAccessCode");
+const profiles = {
+  "en-to-rc": {
+    from: "English",
+    to: "R’lyehian",
+    labels: ["Literary", "Explicit"],
+    notes: [
+      "A flowing reading, with grammatical endings left implicit.",
+      "Grammatical endings make the roles of the words explicit.",
+    ],
+    examples: [
+      ["The hidden city", "The scholar wrote a book about the hidden city."],
+      ["A modern phrase", "Please call me after the last train leaves."],
+    ],
+  },
+  "rc-to-en": {
+    from: "R’lyehian",
+    to: "English",
+    labels: ["Natural English", "Literal gloss"],
+    notes: [
+      "A natural English reading of the whole passage.",
+      "A close reading that shows the literal sense of the words.",
+    ],
+    examples: [
+      ["The incantation", "ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn"],
+      ["A short inscription", "Ya-yr na kadishtu nilgh'ri-ef"],
+    ],
+  },
 };
-
-const sourceText = document.querySelector("#sourceText");
-const lowOutput = document.querySelector("#lowOutput");
-const highOutput = document.querySelector("#highOutput");
-const analysis = document.querySelector("#analysis");
-const status = document.querySelector("#status");
-const sourceTitle = document.querySelector("#sourceTitle");
-const lowTitle = document.querySelector("#lowTitle");
-const highTitle = document.querySelector("#highTitle");
-const analysisTitle = document.querySelector("#analysisTitle");
-const notesPane = document.querySelector(".notes-pane");
-const llmToggle = document.querySelector("#llmToggle");
-const llmAccessRow = document.querySelector("#llmAccessRow");
-const llmAccessCode = document.querySelector("#llmAccessCode");
-let standalone = null;
-fetch("/api/capabilities", { headers: { Accept: "application/json" } }).then(async response => {
-  if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
-  const value = await response.json();
-  if (typeof value.protectedModel !== "boolean") return;
-  standalone = value;
-  llmToggle.checked = standalone.publicModel === true;
-  llmToggle.disabled = !standalone.protectedModel && !standalone.publicModel;
-  if (!standalone.protectedModel) llmAccessRow.remove();
-  llmToggle.dispatchEvent(new Event("change"));
-}).catch(() => {});
-
-const samples = {
-  "en-to-rc": "The scholar wrote a book about the hidden city.",
-  "rc-to-en": "ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn",
+let direction = "en-to-rc",
+  variant = 0,
+  values = ["", ""],
+  active = null,
+  serial = 0,
+  standalone = null;
+const drafts = { "en-to-rc": "", "rc-to-en": "" };
+function setStatus(value) {
+  status.textContent = value;
+}
+function display() {
+  const profile = profiles[direction];
+  variants.forEach((btn, i) => {
+    btn.textContent = profile.labels[i];
+    btn.setAttribute("aria-pressed", String(i === variant));
+  });
+  const value = values[variant];
+  output.textContent =
+    value ||
+    (!variant && direction === "rc-to-en" && values[1]
+      ? "A natural reading needs AI. The literal gloss is available."
+      : "Your translation will appear here.");
+  output.classList.toggle("empty", !value);
+  $("#copyBtn").disabled = !value;
+  $("#legend").textContent = profile.notes[variant];
+}
+function busy(on) {
+  reading.setAttribute("aria-busy", String(on));
+  run.disabled = on || !source.value.trim();
+  run.firstChild.textContent = on ? "Translating… " : "Translate ";
+}
+function clear() {
+  serial++;
+  active?.abort();
+  active = null;
+  values = ["", ""];
+  $("#clear").hidden = !source.value;
+  busy(false);
+  display();
+  setStatus("");
+}
+function sync() {
+  const p = profiles[direction];
+  $("#fromLang").textContent = p.from;
+  $("#toLang").textContent = p.to;
+  source.spellcheck = direction === "en-to-rc";
+  source.placeholder = "Write or paste a line in " + p.from + "…";
+  exampleButtons.forEach((b, i) => (b.textContent = p.examples[i][0]));
+  clear();
+}
+$("#swap").onclick = () => {
+  const value = values[variant] || values.find(Boolean);
+  drafts[direction] = source.value;
+  direction = direction === "en-to-rc" ? "rc-to-en" : "en-to-rc";
+  source.value = value || drafts[direction];
+  variant = 0;
+  sync();
+  setStatus("Now translating from " + profiles[direction].from + ".");
 };
-
-document.querySelectorAll(".segment").forEach((button) => {
-  button.addEventListener("click", () => {
-    state.direction = button.dataset.direction;
-    document.querySelectorAll(".segment").forEach((item) => item.classList.toggle("is-active", item === button));
-    sourceText.value = samples[state.direction];
-    syncWorkspaceMode();
-    clearOutputs();
-    setStatus("Ready");
-  });
-});
-
-document.querySelector("#sampleBtn").addEventListener("click", () => {
-  sourceText.value = samples[state.direction];
-  clearOutputs();
-  setStatus("Sample loaded");
-});
-
-document.querySelector("#translateBtn").addEventListener("click", translate);
-llmToggle.addEventListener("change", () => {
-  llmAccessRow.hidden = !standalone?.protectedModel || !llmToggle.checked;
-  if (!llmToggle.checked) llmAccessCode.value = "";
-  document.querySelector("#translateBtn").textContent = llmToggle.checked ? "Translate with AI" : "Translate with rules";
-  setStatus("Ready");
-});
-
-document.querySelectorAll(".copy").forEach((button) => {
-  button.addEventListener("click", async () => {
-    const target = document.querySelector(`#${button.dataset.copy}`);
-    await navigator.clipboard.writeText(target.value);
-    setStatus("Copied");
-  });
-});
-
-async function translate() {
-  const text = sourceText.value.trim();
-  if (!text) {
-    lowOutput.value = "";
-    highOutput.value = "";
-    analysis.textContent = "{}";
-    return;
+variants.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      variant = i;
+      display();
+    }),
+);
+exampleButtons.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      source.value = profiles[direction].examples[i][1];
+      clear();
+      source.focus();
+    }),
+);
+$("#clear").onclick = () => {
+  source.value = "";
+  clear();
+  source.focus();
+};
+source.addEventListener("input", clear);
+source.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    if (!run.disabled) translate();
   }
-
-  setStatus("Working");
+});
+function modelMode() {
+  $("#llmAccessRow").hidden = !standalone?.protectedModel || !ai.checked;
+  if (!ai.checked) access.value = "";
+  $("#privacy").textContent = ai.checked
+    ? "AI sends this text to the translation model. Switch off for grammar only."
+    : "Grammar only. This text will not be sent to a model.";
+  clear();
+}
+ai.onchange = modelMode;
+fetch("/api/capabilities", { headers: { Accept: "application/json" } })
+  .then(async (r) => {
+    if (!r.ok || !r.headers.get("content-type")?.includes("application/json"))
+      return;
+    const cap = await r.json();
+    if (typeof cap.protectedModel !== "boolean") return;
+    standalone = cap;
+    const enabled = cap.publicModel === true || cap.protectedModel === true;
+    ai.disabled = !enabled;
+    if (!enabled && ai.checked) {
+      ai.checked = false;
+      modelMode();
+    } else $("#llmAccessRow").hidden = !cap.protectedModel || !ai.checked;
+  })
+  .catch(() => {});
+$("#copyBtn").onclick = async () => {
+  if (!values[variant]) return;
   try {
-    const headers = { "Content-Type": "application/json" };
-    if (llmToggle.checked && standalone?.protectedModel) {
-      if (!llmAccessCode.value.trim()) { setStatus("Enter the AI access code"); llmAccessCode.focus(); return; }
-      headers["x-rc1-llm-gate"] = llmAccessCode.value.trim();
+    await navigator.clipboard.writeText(values[variant]);
+    setStatus("Copied.");
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(output);
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(range);
+    output.focus();
+    setStatus("Text selected. Use your device’s Copy command.");
+  }
+};
+function fallback(reason) {
+  if (reason === "llm_rate_limited" || reason === "provider_rate_limited")
+    return "The model is busy. A grammar-only reading is shown; try AI again shortly.";
+  if (reason === "llm_gate_required")
+    return "Check the AI access code. A grammar-only reading is shown.";
+  if (reason === "provider_timeout" || reason === "reverse_timeout")
+    return "The model took too long. A grammar-only reading is shown.";
+  return "AI was unavailable for this line. A grammar-only reading is shown.";
+}
+async function translate() {
+  const text = source.value.trim();
+  if (!text || run.disabled) return;
+  const headers = { "content-type": "application/json" };
+  if (ai.checked && standalone?.protectedModel) {
+    if (!access.value.trim()) {
+      setStatus("Enter the AI access code to translate.");
+      access.focus();
+      return;
     }
-    const response = await fetch("/api/translate", {
+    headers["x-rc1-llm-gate"] = access.value.trim();
+  }
+  const ticket = ++serial;
+  active?.abort();
+  active = new AbortController();
+  busy(true);
+  values = ["", ""];
+  display();
+  setStatus("Translating…");
+  try {
+    const r = await fetch("/api/translate", {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        text,
-        direction: state.direction,
-        useLlm: llmToggle.checked,
-      }),
+      body: JSON.stringify({ text, direction, useLlm: ai.checked }),
+      signal: active.signal,
     });
-    const payload = await readJsonResponse(response);
-    if (!response.ok) {
-      throw new Error(payload.error || "Translation failed");
+    let p;
+    try {
+      p = await r.json();
+    } catch {
+      throw Error("The translator did not reply. Try again.");
     }
-    if (state.direction === "rc-to-en") {
-      lowOutput.value = payload.low || "";
-      highOutput.value = payload.llm?.translation || (llmToggle.checked ? "LLM translation unavailable." : "Enable AI translation for a natural English rendering.");
-    } else {
-      lowOutput.value = payload.low || "";
-      highOutput.value = payload.high || "";
+    if (ticket !== serial) return;
+    if (!r.ok)
+      throw Error(
+        r.status === 413
+          ? "This passage is too long. Try a shorter section."
+          : r.status === 429
+            ? "Too many requests. Try again in a minute."
+            : "The translator could not finish. Please try again.",
+      );
+    if (direction === "rc-to-en") {
+      values = [p.llm?.used ? p.llm.translation || "" : "", p.low || ""];
+      if (!values[0]) variant = 1;
+    } else values = [p.high || "", p.low || ""];
+    if (!values.some(Boolean))
+      throw Error("No translation was returned. Please try again.");
+    display();
+    setStatus(
+      p.llm?.used
+        ? "Translated with AI."
+        : p.llm?.requested
+          ? fallback(p.llm.reason)
+          : "Translated with the grammar.",
+    );
+  } catch (err) {
+    if (ticket === serial && err.name !== "AbortError")
+      setStatus(err.message || "Translation failed. Please try again.");
+  } finally {
+    if (ticket === serial) {
+      busy(false);
+      active = null;
     }
-    analysis.textContent = JSON.stringify({ ...(payload.analysis || {}), llm: payload.llm || null }, null, 2);
-    if (payload.llm?.reason === "llm_rate_limited") { setStatus("AI request limit reached; rule-based result shown"); return; }
-    if (payload.llm?.reason === "llm_gate_required") { setStatus("Invalid AI access code; rule-based result shown"); return; }
-    setStatus(payload.llm?.used ? "AI translation" : payload.llm?.requested ? "Rule-based result (AI unavailable)" : state.direction === "rc-to-en" ? "Glossed" : "Rule-based result");
-  } catch (error) {
-    setStatus("Error");
-    analysis.textContent = JSON.stringify({ error: error.message }, null, 2);
   }
 }
-
-function clearOutputs() {
-  lowOutput.value = "";
-  highOutput.value = "";
-  analysis.textContent = "{}";
-}
-
-async function readJsonResponse(response) {
-  const text = await response.text();
-  if (!text) return {};
-  try {
-    return JSON.parse(text);
-  } catch {
-    return {
-      error: response.ok
-        ? "Server returned a non-JSON response."
-        : `Server returned ${response.status} ${response.statusText || "error"} with non-JSON body.`
-    };
-  }
-}
-
-function syncWorkspaceMode() {
-  const reverse = state.direction === "rc-to-en";
-  sourceTitle.textContent = reverse ? "R’lyehian" : "English";
-  lowTitle.textContent = reverse ? "Literal Gloss" : "Low Register";
-  highTitle.textContent = reverse ? "LLM Translation" : "High Register";
-  analysisTitle.textContent = "Analysis";
-  notesPane.hidden = false;
-}
-
-function setStatus(text) {
-  status.textContent = text;
-}
-
-syncWorkspaceMode();
-clearOutputs();
+run.onclick = translate;
+sync();
