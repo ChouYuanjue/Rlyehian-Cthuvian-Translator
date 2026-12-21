@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { CLAUSE_READINGS } from "./clause-semantics.mjs";
 import { COMMON_TERMS } from "./common-terms.mjs";
 import { GENERATED_COMMON_TERMS, commonGeneratedTermFor, normalizeCommonBase } from "./common-generated.mjs";
 import { lightweightDecomposeTerm } from "./lightweight-decomposer.mjs";
@@ -313,6 +314,7 @@ export function glossRc1(text, learnedTerms = {}) {
 
 export function buildReverseGlossIndex(learnedTerms = {}) {
   const glosses = {
+    ...CLAUSE_READINGS,
     "ph'nglui": "dead; beyond the threshold",
     "mglw'nafh": "still living or active",
     "wgah'nagl": "dwelling-place",
@@ -324,6 +326,10 @@ export function buildReverseGlossIndex(learnedTerms = {}) {
     cya: "we, us",
     fya: "they, them"
   };
+  for (const [form, meaning] of Object.entries(CLAUSE_READINGS)) {
+    glosses[`nafl'${form}`] ??= `non-present ${meaning}`;
+    glosses[`ilyaa-${form}`] ??= `future ${meaning}`;
+  }
   for (const root of Object.values(ROOTS)) {
     const rootGloss = rootReverseGloss(root);
     glosses[root.surface] ??= rootGloss;

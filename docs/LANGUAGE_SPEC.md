@@ -116,6 +116,29 @@ Ya na kadishtu nilgh'ri.
 
 `nafl'` is deliberately broader than English past tense. It means outside the immediate present. Context decides whether that is past, future, irrealis, or mythic non-present.
 
+## Dependent Clauses And Event Boundaries
+
+The web translator uses a small compositional extension. A linking word
+precedes its whole dependent clause; the main and dependent clauses keep
+separate negation and time marking. Both registers retain the link.
+
+| Form | Use |
+| --- | --- |
+| `rhan'ph` | before |
+| `rhan'ep` | after |
+| `rhan'ug` | until |
+| `rhan'hai` | when |
+| `rhan'mg` | while |
+| `ai'gh` | if |
+| `na'ai'gh` | unless |
+| `ep'rhan` | cease or end an event |
+| `hai'rhan` | begin an event |
+
+The linked clause names the time or condition of the main clause.
+For example, `fhtagn rhan'ug vulgtm-yr ep'rhan` reads “wait until the prayer
+ends,” not “wait; the prayer does not wait.” A name with an attached role,
+such as `Ilya-ug`, retains the role as syntax but is still just “Ilya” in English.
+
 ## Word Class Fluidity
 
 Roots are not locked to English parts of speech.

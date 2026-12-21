@@ -111,3 +111,39 @@ test("both directions reuse confirmed terminology while long reverse passages st
   assert.match(read.low, /sensor/u);
   assert.equal(requests.length, 2);
 });
+
+test("reading and writing share different markers for before, after, until, and unless", async t => {
+  const requests = mockProvider(t, (req, i) => {
+    if (i === 1) {
+      assert.match(req.messages[0].content, /Active clause\/event markers .*rhan'ph/u);
+      return { low: "Ya-yr fhtagn; Nara-yr nafl'yll nglui-ef.", high: "Ya fhtagn; Nara nafl'yll nglui." };
+    }
+    if (i === 2) {
+      assert.match(req.messages.at(-1).content, /Restore these semantic relations.*rhan'ph/u);
+      return { low: "Ya-yr fhtagn rhan'ph Nara-yr yll nglui-ef.", high: "Ya fhtagn rhan'ph Nara yll nglui." };
+    }
+    if (i === 3) {
+      const input = JSON.parse(req.messages[1].content);
+      assert.ok(input.token_analyses.some(({ word, meaning }) => word === "rhan'ph" && meaning === "before"));
+      assert.ok(input.token_analyses.some(({ word, meaning }) => word === "rhan'ep" && meaning === "after"));
+      assert.ok(input.token_analyses.some(({ word, meaning }) => word === "rhan'ug" && meaning === "until"));
+      assert.ok(input.token_analyses.some(({ word, meaning }) => word === "na'ai'gh" && meaning === "unless"));
+      assert.deepEqual(input.inflected_names, { "Ilya-ug": "Ilya" });
+      return { translation: "Offer it to Ilya-ug when the prayer has ended. Wait before the gate opens, and remain until nightfall unless there is a summons." };
+    }
+    assert.match(req.messages.at(-1).content, /rhan'ep/u);
+    return { translation: "Offer it to Ilya-ug after the prayer has ended. Wait before the gate opens, and remain until nightfall unless there is a summons." };
+  });
+  const written = await translate("I wait before Nara sees the gate.", "en-to-rc");
+  assert.equal(written.llm.used, true);
+  assert.match(written.low, /rhan'ph/);
+  const result = await translate(
+    "fhayak Ilya-ug rhan'ep vulgtm-yr nafl'ep'rhan. fhtagn rhan'ph nglui-yr ch. fhtagn rhan'ug mglw'nafh-yr hai'rhan na'ai'gh uln.",
+    "rc-to-en"
+  );
+  assert.equal(result.llm.used, true);
+  assert.match(result.low, /non-present end, cease, stop an event/u);
+  assert.match(result.llm.translation, /\bIlya after the prayer has ended\b/u);
+  assert.doesNotMatch(result.llm.translation, /Ilya-ug/);
+  assert.equal(requests.length, 4);
+});

@@ -1,4 +1,5 @@
 import { ROOTS, ROOT_SURFACES, TERMS, generatedCommonTermFor, normalizeEnglish, realizePlannedClause, validateTermProposal } from "./rc1-runtime.mjs";
+import { clauseGuide, clauseHintsForEnglish, missingClauseForms } from "./clause-semantics.mjs";
 import { cleanTranslation, completeTranslation, missingSpans, outputTokenBudget, protectedSpans } from "./model-translation.mjs";
 
 const grammarWords = new Set("a an the do does did to with in into at on by as of for from about concerning".split(" "));
@@ -13,6 +14,7 @@ const forwardGuide = [
   "Keep every statement, question, clause, relation, point of view, tense where possible, explicit negation, quoted names, and numbers. Do not shorten, explain, embellish, or print source English, romanized English, labels, placeholders, or cipher tokens in either rendering. Preserve actual names and numeric literals as they appear.",
   "Use this vocabulary as compositional guidance, not a fixed dictionary gate. Represent unfamiliar actions and modern objects with descriptive compounds or paraphrases based on these roots; be specific, not 'do' or 'tool' for everything. Keep the same compounds in both registers. Where a legitimate compound already exists, reuse it.",
   "Explicit role suffixes: -yr subject, -ef object, -ug to/for, -agl in/at, -hup from, -vra with, -li by/using, -ep becomes/into. Literary leaves ordinary subject/object roles to context when unambiguous. Keep suffixes when dropping them would lose the relation. Use na for negation, nafl' for nonpresent, ilyaa- for future, mg- for continuing. Connectives and clause pauses must keep original contrast, conditions and order.",
+  clauseGuide,
   "Pronouns: Ya I, Tha you, Hya he/she/it, Cya we, Fya they, Gha this, Ngha that. Example: I do not know everything. -> low: Ya-yr na kadishtu nilgh'ri-ef. high: Ya na kadishtu nilgh'ri.",
   "Example: The machine transforms the body into a gate. -> low: fmagl-yr wk'hmr bthnk-ef nglui-ep. high: fmagl wk'hmr bthnk nglui-ep.",
   "If useful, list at most four newly coined compounds in terms, only where the literal English source is an ordinary noun, not a name, not a sentence, and its form appears in both renderings. Use exact root IDs, e.g. [\"VREN\",\"SEE\",\"FMAGL\"] for a microscope. Omit the list rather than guessing reusable meanings.",
@@ -24,32 +26,44 @@ const forwardGuide = [
 export async function planSentence(text, learned = {}) {
   if (!lex(text).length) return { reason: "no_words" };
   const hints = relevantTerms(text, learned);
+  const clauseHints = clauseHintsForEnglish(text);
   const messages = [{
     role: "system",
     content: forwardGuide
       + "\nExisting terminology relevant to this input (English to R'lyehian): " + JSON.stringify(hints)
       + "\nCopy these exact identifiers or numbers into both readings: " + JSON.stringify(protectedSpans(text))
+      + (clauseHints.length ? "\nActive clause/event markers for this passage: " + JSON.stringify(clauseHints.map(({ rc, en }) => [rc, en])) : "")
   }, { role: "user", content: text }];
   const signal = AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS) || 15000);
   const options = { signal, maxTokens: outputTokenBudget(text.length) };
   const first = await completeTranslation(messages, options);
   if (!first.output) return { reason: first.reason };
   const build = directRendering(text, first.output, learned);
-  if (build.result) return build;
+  const lostClauses = build.result ? missingFromEitherRegister(clauseHints, build.result) : [];
+  if (build.result && !lostClauses.length) return build;
 
   // A valid structured plan from an older provider is still useful, but the
   // primary route does not require accounting for every English token as syntax.
-  if (Array.isArray(first.output.clauses)) return renderValidatedPlan(text, first.output, learned);
+  if (!build.result && Array.isArray(first.output.clauses)) return renderValidatedPlan(text, first.output, learned);
 
-  // Repair a lost anchor or an unusable JSON field once inside the same deadline.
+  // Repair a missing clause relation, lost anchor or unusable JSON field once inside the same deadline.
+  const repairNote = lostClauses.length
+    ? "Restore these semantic relations without changing other meaning: " + JSON.stringify(lostClauses.map(({ rc, en }) => [rc, en]))
+    : build.note;
   const repair = await completeTranslation([
     ...messages,
     { role: "assistant", content: JSON.stringify({ low: first.output.low, high: first.output.high }).slice(0, options.maxTokens * 6) },
-    { role: "system", content: "Return corrected JSON with both complete translations. " + build.note }
+    { role: "system", content: "Return corrected JSON with both complete translations. " + repairNote }
   ], options);
-  if (!repair.output) return { reason: repair.reason };
+  if (!repair.output) return build.result ? build : { reason: repair.reason };
   const revised = directRendering(text, repair.output, learned);
-  return revised.result ? revised : { reason: revised.reason };
+  if (!revised.result) return build.result ? build : { reason: revised.reason };
+  if (build.result && missingFromEitherRegister(lostClauses, revised.result).length >= lostClauses.length) return build;
+  return revised;
+}
+
+function missingFromEitherRegister(hints, result) {
+  return [...new Set([...missingClauseForms(hints, result.low), ...missingClauseForms(hints, result.high)])];
 }
 
 function relevantTerms(text, learned) {
