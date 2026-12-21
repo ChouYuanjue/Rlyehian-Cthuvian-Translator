@@ -104,7 +104,7 @@ test("reverse LLM provider failure still returns deterministic gloss JSON", asyn
     assert.equal(response.status, 200);
     assert.match(payload.low, /dead/);
     assert.equal(payload.llm.used, false);
-    assert.equal(payload.llm.reason, "reverse_llm_failed");
+    assert.equal(payload.llm.reason, "provider_unavailable");
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];

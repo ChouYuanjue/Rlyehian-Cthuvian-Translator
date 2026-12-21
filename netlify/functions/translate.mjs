@@ -65,10 +65,10 @@ async function handleTranslate(request) {
       } else if (shouldSkipReverseLlm(text, result.analysis)) {
         llm = { requested: true, used: false, reason: "reverse_llm_skipped_long_input" };
       } else {
-        const translation = await smoothReverseGloss({ source: text, gloss: result.low, analysis: result.analysis });
-        llm = translation
-          ? { requested: true, used: true, translation }
-          : { requested: true, used: false, reason: "reverse_llm_failed" };
+        const smoothed = await smoothReverseGloss({ source: text, gloss: result.low, analysis: result.analysis });
+        llm = smoothed.translation
+          ? { requested: true, used: true, translation: smoothed.translation }
+          : { requested: true, used: false, reason: smoothed.reason };
       }
     }
     return json({ ...result, llm });
@@ -245,27 +245,26 @@ function isAssistCandidate(term, learnedTerms) {
 }
 
 async function smoothReverseGloss({ source, gloss, analysis }) {
-  if (!process.env.LLM_API_KEY || !process.env.LLM_MODEL) return null;
+  if (!process.env.LLM_API_KEY || !process.env.LLM_MODEL) return { reason: "provider_not_configured" };
   const baseUrl = (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), Number.parseInt(process.env.LLM_REVERSE_TIMEOUT_MS || "6000", 10));
+  const timeoutMs = Number.parseInt(process.env.LLM_REVERSE_TIMEOUT_MS || "", 10) || 15000;
+  const signal = AbortSignal.timeout(timeoutMs);
   const maxAnalyses = Number.parseInt(process.env.LLM_REVERSE_MAX_ANALYSES || "80", 10);
   const tokenAnalyses = (analysis?.analyses || []).slice(0, maxAnalyses);
   const compactGloss = truncateForLlm(gloss, Number.parseInt(process.env.LLM_REVERSE_MAX_GLOSS_CHARS || "3000", 10));
-  let response;
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${process.env.LLM_API_KEY}`
     },
-      signal: controller.signal,
+      signal,
       body: JSON.stringify({
         model: process.env.LLM_MODEL,
         temperature: 0,
         top_p: 1,
-        max_tokens: 384,
+        max_tokens: 768,
         response_format: { type: "json_object" },
         messages: [
           {
@@ -286,21 +285,22 @@ async function smoothReverseGloss({ source, gloss, analysis }) {
         ]
       })
     });
-  } catch {
-    clearTimeout(timeout);
-    return null;
-  }
-  clearTimeout(timeout);
-  if (!response.ok) return null;
-  const payload = await response.json().catch(() => null);
-  const content = payload?.choices?.[0]?.message?.content;
-  if (!content) return null;
-  try {
-    const parsed = JSON.parse(content);
-    const translation = String(parsed.translation || "").trim();
-    return translation || null;
-  } catch {
-    return null;
+    if (!response.ok) {
+      void response.body?.cancel().catch(() => {});
+      return { reason: response.status === 429 ? "provider_rate_limited" : "provider_http_error" };
+    }
+    const payload = await response.json();
+    const choice = payload?.choices?.[0];
+    if (choice?.finish_reason === "length") return { reason: "reverse_output_truncated" };
+    const content = choice?.message?.content;
+    if (typeof content !== "string" || !content.trim()) return { reason: "empty_reverse_output" };
+    const clean = content.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, "$1");
+    const parsed = JSON.parse(clean);
+    const translation = typeof parsed?.translation === "string" ? parsed.translation.trim() : "";
+    return translation ? { translation } : { reason: "invalid_reverse_output" };
+  } catch (error) {
+    if (signal.aborted) return { reason: "provider_timeout" };
+    return { reason: error instanceof SyntaxError ? "invalid_reverse_output" : "provider_unavailable" };
   }
 }
 
