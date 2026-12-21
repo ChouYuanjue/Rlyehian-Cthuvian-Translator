@@ -1,5 +1,5 @@
 import { planSentence } from "./sentence-plan.mjs";
-import { getStore } from "@netlify/blobs";
+const getStore = process.env.NGLUI_STANDALONE === "true" ? null : (await import("@netlify/blobs")).getStore;
 import {
   TERMS,
   ROOT_SURFACES,
@@ -388,6 +388,7 @@ function checkOrigin(request) {
 }
 
 function registryStore() {
+  if (!getStore) return null;
   try {
     return getStore({ name: "rc1-registry", consistency: "strong" });
   } catch {
