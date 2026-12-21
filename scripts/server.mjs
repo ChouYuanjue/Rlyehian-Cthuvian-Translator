@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const env = process.env;
 const port = Number(env.PORT || 18469);
 const origin = env.SITE_ORIGIN || `http://127.0.0.1:${port}`;
+const publicOrigin = new URL(origin);
+const httpsProxy = publicOrigin.protocol === "https:";
 const hasKey = Boolean(env.LLM_API_KEY?.trim() && env.LLM_MODEL?.trim());
 const gate = env.LLM_GATE_TOKEN?.trim() || "";
 if (hasKey && gate.length < 16) throw new Error("Set LLM_GATE_TOKEN (at least 16 characters) before enabling the model.");
@@ -37,6 +39,22 @@ const server = createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (httpsProxy && req.headers.host?.toLowerCase() === publicOrigin.host.toLowerCase()) {
+    if (req.headers["x-forwarded-proto"] !== "https") {
+      res.setHeader("Cache-Control", "no-store");
+      if (req.headers.authorization || req.headers["x-rc1-llm-gate"] || !["GET", "HEAD"].includes(req.method)) {
+        req.resume();
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "https_required" }));
+        return;
+      }
+      const target = req.url?.startsWith("/") ? req.url : "/";
+      res.writeHead(308, { Location: publicOrigin.origin + target });
+      res.end();
+      return;
+    }
+    res.setHeader("Strict-Transport-Security", "max-age=86400");
+  }
   const path = req.url?.split("?")[0];
   const isRead = req.method === "GET" || req.method === "HEAD";
   const json = (status, value) => {
@@ -105,4 +123,4 @@ const server = createServer(async (req, res) => {
 });
 server.requestTimeout = 15000;
 server.headersTimeout = 10000;
-server.listen(port, "127.0.0.1", () => console.log(`Nglui listening on 127.0.0.1:${port}`));
+server.listen(port, "127.0.0.1", () => console.log(`Nglui listening on 127.0.0.1:${server.address().port}`));

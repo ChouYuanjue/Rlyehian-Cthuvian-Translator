@@ -4,6 +4,8 @@ Run `npm start` with Node.js 22+. The standalone app uses the same grammar and t
 
 The service binds to `127.0.0.1:18469` by default. Put it behind an HTTPS reverse proxy such as Cloudflare Tunnel; set `SITE_ORIGIN` to the exact public URL origin, without a trailing slash. `GET /healthz` checks the local process; it does not contact the model.
 
+The TLS proxy must replace the incoming X-Forwarded-Proto header with its verified request scheme. For the configured HTTPS hostname, a plain HTTP page request redirects to HTTPS and an HTTP request with credentials or a body is refused. The loopback health check stays on HTTP.
+
 The homepage and both rule-based translation directions work without any credentials. To allow owner-only model assistance, set these in your service's private environment file:
 
 ~~~dotenv
