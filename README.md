@@ -1,157 +1,85 @@
-# R'lyehian-Cthuvian Translator
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/nglui-mark-dark.svg">
+    <img src="assets/nglui-mark.svg" width="68" height="68" alt="Nglui threshold mark">
+  </picture>
+</p>
 
-This repository contains a deterministic translator toolkit for **RC-1**, a standardized R'lyehian/Cthuvian conlang layer designed for practical translation.
+<h1 align="center">Nglui</h1>
 
-The project does not claim to recover a historical or canonical grammar. Instead, it treats the public Cthuvian/R'lyehian material as seed corpus and builds a rigorous, versioned translation system around it:
+<p align="center"><strong>An executable grammar for the language of R’lyeh.</strong></p>
 
-- English to RC-1 is intended to be stable and mostly deterministic.
-- RC-1 to English is intentionally gloss-like and multi-valued.
-- Lovecraftian source phrases such as `ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn` remain valid high-register forms.
-- Unknown or unsafe text is preserved through reversible sealed encoding.
-- Optional LLM usage is constrained to proposal tasks; accepted terms belong to the registry, not to the model.
+<p align="center">
+  <a href="https://rlyehian-cthuvian-translator.netlify.app/">Try the translator</a> ·
+  <a href="docs/LANGUAGE_SPEC.md">Read the grammar</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a><br>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-31585B?style=flat-square" alt="Python 3.10 or later"></a>
+  <a href="docs/LANGUAGE_SPEC.md"><img src="https://img.shields.io/badge/Language-R%E2%80%99lyehian-31585B?style=flat-square" alt="R’lyehian"></a>
+</p>
 
-## Quick Start
+Lovecraft gives us an incantation. What would the next sentence be?
 
-```powershell
-python -m pip install -e ".[dev]"
-python -m pytest
+Nglui turns English into two registers of R’lyehian: one marks grammatical roles explicitly; the other compresses them into a literary form. Read the results side by side, then turn them back into a gloss to see what each word can mean.
+
+## One sentence, two registers
+
+| | Sentence |
+| :-- | :-- |
+| English | I do not know everything. |
+| Explicit | `Ya-yr na kadishtu nilgh'ri-ef` |
+| Literary | `Ya na kadishtu nilgh'ri` |
+
+The role endings disappear; the negation stays. In the explicit register, `-yr` marks the subject and `-ef` marks the object. The literary register can leave those roles to context. The two forms follow from a grammatical decision, not two different style prompts.
+
+## Read the incantation back
+
+> ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn
+
+In [Lovecraft’s text](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx) the sentence receives a literary translation. In [Nglui’s lexicon](docs/LANGUAGE_SPEC.md#core-roots), `fhtagn` carries a range: *wait, dream, lie dormant*. A gloss exposes those readings rather than choosing a single English sentence for you.
+
+The name comes from **nglui**, *gate* or *threshold* in the project's vocabulary. It is the root that appears inside `ph'nglui`, the opening word of the incantation.
+
+## A language you can inspect
+
+Nglui starts from phrases in the fiction and makes the additional choices a working language needs: how to mark roles, form new compounds, and vary a sentence by register. The [specification](docs/LANGUAGE_SPEC.md) describes those choices with examples; [lexemes](data/lexemes.yaml) and [affixes](data/affixes.yaml) make them concrete. The project treats literary source phrases, community readings, and its own extensions as distinct kinds of evidence.
+
+The translation pipeline separates **interpreting the source**, **realizing the grammar**, and **explaining the result**. Lexical entries supply reusable terms. The grammar places role, tense, and polarity markers. In the other direction, the glossing engine shows candidate readings instead of pretending the literary form determines a unique reconstruction.
+
+### Where the model fits
+
+In the web translator, the AI route plans whole sentences. It can resolve a paraphrase even when the original English verb is absent from the rule engine’s verb table. The runtime checks the plan against the source and realizes both registers with the project’s morphology; the model does not invent the output format. Existing dictionary forms take precedence, and ordinary translation does not write visitor text into the shared lexicon. Use the rule-only option to translate without sending text to a model.
+
+[Sentence planning](netlify/functions/sentence-plan.mjs) · [Runtime](netlify/functions/rc1-runtime.mjs) · [Web tests](tests-js/sentence-plan.test.mjs)
+
+### A writer’s workflow
+
+1. Translate a line of dialogue and compare the two registers.
+2. Gloss the rendering to see which roles or readings are explicit.
+3. Keep the formal version in your notes; use the condensed version in the scene.
+
+## Run locally
+
+The Python CLI provides forward translation and reverse glossing. From a checkout:
+
+```sh
+python -m pip install -e .
 python -m cthuvian_translator.cli translate "I do not know everything."
 python -m cthuvian_translator.cli translate "I do not know everything." --register high
 python -m cthuvian_translator.cli gloss "ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn"
 ```
 
-For the Netlify Web UI:
+<details>
+<summary>Web workspace and development checks</summary>
 
-```powershell
-npm install
+```sh
+npm ci
 npm test
 npm run build
 npm run dev
 ```
 
-Deploy settings are already in `netlify.toml`:
+Run the Python tests after installing the development extras with `python -m pip install -e ".[dev]"`, then `python -m pytest`. See the [architecture notes](docs/ARCHITECTURE.md) for the CLI and browser implementations, and [model configuration](docs/LLM_PLUGIN.md) for provider setup.
 
-```text
-Build command: npm run build
-Publish directory: public
-Functions directory: netlify/functions
-```
+</details>
 
-Copy `.env.example` to `.env` for local development. In Netlify production, set the same values in the Netlify environment variable UI or CLI with Functions scope. Do not place real LLM API keys in frontend code.
-
-Expected examples:
-
-```text
-Ya-yr na kadishtu nilgh'ri-ef
-Ya na kadishtu nilgh'ri
-dead; beyond the threshold / still living or active / unknown or proper name / unknown or proper name / dwelling-place / waits, dreams, lies dormant
-```
-
-## Project Layout
-
-```text
-data/
-  affixes.yaml       RC-1 prefixes, role suffixes, derivational suffixes
-  lexemes.yaml       seed lexemes, pronouns, proper names, fixed terms
-  registry.json      local read-only accepted terminology seed
-docs/
-  LANGUAGE_SPEC.md
-  ARCHITECTURE.md
-  NETLIFY_REGISTRY.md
-  LLM_PLUGIN.md
-src/cthuvian_translator/
-  translator.py      English -> IR -> low/high RC-1
-  reverse.py         RC-1 -> English gloss forest
-  sealing.py         reversible sealed fallback
-  registry.py        local registry adapter
-  llm.py             minimal LLM plugin protocol
-tests/
-public/
-  index.html        Netlify Web UI
-  app.js
-  styles.css
-netlify/functions/
-  translate.mjs     server-only API route
-  rc1-runtime.mjs   JS RC-1 runtime shared by tests and function
-```
-
-## Design Summary
-
-The translator behaves like a small compiler:
-
-```text
-English text
-  -> normalized tokens
-  -> clause IR
-  -> lexeme and registry lookup
-  -> RC-1 morphology
-  -> phonological cleanup
-  -> low or high register surface text
-```
-
-The reverse path is not a single translation. It is a glossing tool:
-
-```text
-RC-1 text
-  -> token and suffix analysis
-  -> lexical gloss candidates
-  -> notes about role suffixes and ambiguity
-```
-
-For production use, keep `data/lexemes.yaml` and `data/affixes.yaml` in Git as the immutable rule base, and store learned accepted terminology in a database registry.
-
-## Current Scope
-
-The implementation is intentionally compact. It currently handles:
-
-- simple subject-verb-object clauses
-- negation
-- a small set of past/non-present verb forms
-- prepositional roles such as `to`, `in`, `with`, `into`, and `about`
-- seeded Cthuvian mythos names and RC-1 terms
-- sealed fallback for arbitrary text
-
-The architecture is ready for richer English parsing, a Postgres-backed registry, and optional constrained LLM proposals.
-
-## Web UI Security Model
-
-The browser calls only `/api/translate`. The LLM provider key is read inside the Netlify Function from `process.env.LLM_API_KEY`, so it is never bundled into `public/app.js`.
-
-LLM use is gated server-side:
-
-- `LLM_ENABLED=true` must be set.
-- If `PUBLIC_LLM_ENABLED=false`, requests must include `X-RC1-LLM-GATE` matching `LLM_GATE_TOKEN`.
-- `LLM_DAILY_LIMIT_PER_IP` limits server-side LLM calls per IP when Netlify Blobs are available.
-- `SITE_ORIGIN` can restrict browser origins.
-
-The public toggle only asks the server to use LLM assistance. It does not grant permission by itself.
-
-The Web UI also includes two common-vocabulary layers:
-
-- a hand-built RC-1 compound layer for everyday words such as `pencil`, `phone`, `computer`, `car`, `school`, and `money`
-- an offline generated 5000-word frequency seed from `google-10000-english-no-swears`, with word-family normalization and semantic root matching so analyzable words like `telephone`, `software`, and `biology` become RC-1 compounds
-
-Unknown terms now follow this order:
-
-```text
-core lexicon -> hand common terms -> generated frequency seed -> learned registry -> gated LLM compound/coined term -> sealed fallback
-```
-
-This keeps sealed `zha'...'zhro` output as a last resort instead of the default look for normal vocabulary.
-
-See [docs/OFFLINE_LEXICON.md](docs/OFFLINE_LEXICON.md) for the generation pipeline.
-
-Lexicon quality can be checked with:
-
-```bash
-npm run check:lexicon
-```
-
-## Sources Used For RC-1 Constraints
-
-The RC-1 specification was shaped from the two references:
-
-- <https://conlang.fandom.com/wiki/Cthuvian>
-- <https://www.cthulhuclub.com/articles/learn-cthuvian/>
-
-See [docs/LANGUAGE_SPEC.md](docs/LANGUAGE_SPEC.md) for the full language rules and compatibility notes.
+[Grammar](docs/LANGUAGE_SPEC.md) · [Offline lexicon](docs/OFFLINE_LEXICON.md) · [Architecture](docs/ARCHITECTURE.md) · [Development issues](https://github.com/ChouYuanjue/Rlyehian-Cthuvian-Translator/issues)
