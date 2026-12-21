@@ -1,5 +1,16 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 // One bounded OpenAI-compatible JSON call, shared by both translation directions.
-export async function completeTranslation(messages, { signal, maxTokens }) {
+export async function completeTranslation(messages, options) {
+  const result = await callProvider(messages, options);
+  if (result.reason !== "provider_unavailable" || options.networkRetried || options.signal.aborted) return result;
+  options.networkRetried = true;
+  try { await delay(120, undefined, { signal: options.signal }); }
+  catch { return { reason: "provider_timeout" }; }
+  return await callProvider(messages, options);
+}
+
+async function callProvider(messages, { signal, maxTokens }) {
   if (!process.env.LLM_API_KEY || !process.env.LLM_MODEL) return { reason: "provider_not_configured" };
   const base = (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
   try {

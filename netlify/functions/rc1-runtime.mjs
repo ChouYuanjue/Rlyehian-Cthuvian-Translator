@@ -300,7 +300,7 @@ export function glossRc1(text, learnedTerms = {}) {
     let lookupBase = base;
     if (String(lookupBase).startsWith("l'")) lookupBase = lookupBase.slice(2);
     const key = normalizeEnglish(lookupBase);
-    const gloss = glosses[key] || deterministicCoinedReverseGloss(key) || decomposeCompoundGloss(lookupBase, glosses);
+    const gloss = glosses[key] || deterministicCoinedReverseGloss(key) || glossInflectedTerm(key, glosses) || decomposeCompoundGloss(lookupBase, glosses);
     if (gloss) {
       const via = lookupBase !== base ? ` (from ${lookupBase})` : "";
       return { token, base, role, gloss, preserved: false, note: `${base} → ${gloss}${via}` };
@@ -698,6 +698,15 @@ function expandContractions(text) {
     .replace(/\b([A-Za-z]+)'ll\b/g, "$1 will")
     .replace(/\b([A-Za-z]+)'d\b/g, "$1 had")
     .replace(/\b([A-Za-z]+)n't\b/g, "$1 not");
+}
+
+function glossInflectedTerm(word, glosses) {
+  const prefix = /^(nafl'|ilyaa-|mg-)(.+)$/u.exec(word);
+  if (!prefix) return null;
+  const qualifiers = { "nafl'": "non-present", "ilyaa-": "future", "mg-": "continuing" };
+  const base = prefix[2];
+  const gloss = glosses[base] || decomposeCompoundGloss(base, glosses);
+  return gloss ? qualifiers[prefix[1]] + " " + gloss : null;
 }
 
 function decomposeCompoundGloss(base, glosses) {

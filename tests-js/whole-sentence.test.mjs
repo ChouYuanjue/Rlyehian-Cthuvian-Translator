@@ -147,3 +147,53 @@ test("reading and writing share different markers for before, after, until, and 
   assert.doesNotMatch(result.llm.translation, /Ilya-ug/);
   assert.equal(requests.length, 4);
 });
+
+test("uses an established reversible stem for inflected common words and recognizes its tense", async t => {
+  const requests = mockProvider(t, (request, i) => {
+    if (i <= 2) {
+      assert.match(request.messages[0].content, /"opened":"n'ghcthkha"/u);
+      assert.match(request.messages[0].content, /"windows":"yll-nglui"/u);
+    }
+    if (i === 1) return { low: "Ya-yr opened 3 yll-nglui-ef.", high: "Ya opened 3 yll-nglui." };
+    if (i === 2) {
+      assert.match(request.messages.at(-1).content, /English common words.*opened/u);
+      return { low: "Ya-yr nafl'n'ghcthkha 3 yll-nglui-ef.", high: "Ya nafl'n'ghcthkha 3 yll-nglui." };
+    }
+    const hints = JSON.parse(request.messages[1].content).token_analyses;
+    assert.ok(hints.some(({ meaning }) => meaning === "non-present open"));
+    assert.ok(hints.some(({ role, meaning }) => role === "patient / thing affected" && meaning.includes("window")));
+    return { translation: "I opened 3 windows." };
+  });
+  const written = await translate("I opened 3 windows.", "en-to-rc");
+  assert.equal(written.llm.used, true);
+  assert.doesNotMatch(written.low, /opened/u);
+  const read = await translate(written.low, "rc-to-en");
+  assert.equal(read.llm.translation, "I opened 3 windows.");
+  assert.equal(requests.length, 3);
+});
+
+test("keeps a named recipient distinct from the subject of a negative command", async t => {
+  const requests = mockProvider(t, (req, i) => {
+    const input = JSON.parse(req.messages[1].content);
+    assert.deepEqual(input.explicit_recipients_not_agents, ["Asha"]);
+    assert.match(input.construction_hint, /action rather than an explicit subject/u);
+    assert.ok(input.token_analyses.some(h => h.word === "fhayak" && h.possible_actions.includes("give")));
+    if (i === 1) return { translation: "Asha does not offer 2 books." };
+    assert.match(req.messages.at(-1).content, /recipients, not the actor.*Asha/u);
+    return { translation: "Do not give 2 books to Asha." };
+  });
+  const result = await translate("na fhayak Asha-ug 2 eeh-ftaghu-ef.", "rc-to-en");
+  assert.equal(result.llm.translation, "Do not give 2 books to Asha.");
+  assert.equal(requests.length, 2);
+});
+
+test("a transient socket failure retries within the same translation request", async t => {
+  const requests = mockProvider(t, (_req, i) => {
+    if (i === 1) throw new TypeError("fixture connection reset");
+    return { low: "Tha-yr yll nglui-ef.", high: "Tha yll nglui." };
+  });
+  const result = await translate("You see the gate.", "en-to-rc");
+  assert.equal(result.llm.used, true);
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1], requests[0]);
+});

@@ -1,5 +1,6 @@
 import { ROOTS, ROOT_SURFACES, TERMS, generatedCommonTermFor, normalizeEnglish, realizePlannedClause, validateTermProposal } from "./rc1-runtime.mjs";
 import { clauseGuide, clauseHintsForEnglish, missingClauseForms } from "./clause-semantics.mjs";
+import { vocabularyForEnglish } from "./lexical-anchors.mjs";
 import { cleanTranslation, completeTranslation, missingSpans, outputTokenBudget, protectedSpans } from "./model-translation.mjs";
 
 const grammarWords = new Set("a an the do does did to with in into at on by as of for from about concerning".split(" "));
@@ -13,6 +14,8 @@ const forwardGuide = [
   "Return JSON {low: string, high: string, terms?: [{source:string, roots:string[]}]}. low is the explicit register, high is the literary register: both render the same meaning, not two interpretations.",
   "Keep every statement, question, clause, relation, point of view, tense where possible, explicit negation, quoted names, and numbers. Do not shorten, explain, embellish, or print source English, romanized English, labels, placeholders, or cipher tokens in either rendering. Preserve actual names and numeric literals as they appear.",
   "Use this vocabulary as compositional guidance, not a fixed dictionary gate. Represent unfamiliar actions and modern objects with descriptive compounds or paraphrases based on these roots; be specific, not 'do' or 'tool' for everything. Keep the same compounds in both registers. Where a legitimate compound already exists, reuse it.",
+  "When a relevant reversible lexicon form is supplied, prefer it to ad hoc coinage if the meaning matches. Keep the given lexical stem in both registers and add grammatical markers where needed. Use a compound or phrase only for a genuinely missing sense, and make its parts explicit enough to read back (e.g. a missing word for birthplace can be expressed as the place where someone was born).",
+  "Keep the speaker, addressee, giver, recipient, and thing given distinct. Preserve imperatives as commands: an implied addressee needs no named subject; mark a separate recipient with -ug, never -yr. An inanimate event sounding or happening is not guiding or offering.",
   "Explicit role suffixes: -yr subject, -ef object, -ug to/for, -agl in/at, -hup from, -vra with, -li by/using, -ep becomes/into. Literary leaves ordinary subject/object roles to context when unambiguous. Keep suffixes when dropping them would lose the relation. Use na for negation, nafl' for nonpresent, ilyaa- for future, mg- for continuing. Connectives and clause pauses must keep original contrast, conditions and order.",
   clauseGuide,
   "Pronouns: Ya I, Tha you, Hya he/she/it, Cya we, Fya they, Gha this, Ngha that. Example: I do not know everything. -> low: Ya-yr na kadishtu nilgh'ri-ef. high: Ya na kadishtu nilgh'ri.",
@@ -25,12 +28,14 @@ const forwardGuide = [
 
 export async function planSentence(text, learned = {}) {
   if (!lex(text).length) return { reason: "no_words" };
-  const hints = relevantTerms(text, learned);
+  const hints = vocabularyForEnglish(text, learned);
   const clauseHints = clauseHintsForEnglish(text);
   const messages = [{
     role: "system",
     content: forwardGuide
-      + "\nExisting terminology relevant to this input (English to R'lyehian): " + JSON.stringify(hints)
+      + "\nExisting terminology relevant to this input (English to R'lyehian): " + JSON.stringify(hints.terms)
+      + "\nEstablished verb forms in the passage; use them where their sense matches: " + JSON.stringify(hints.verbs)
+      + "\nAdditional reversible dictionary headwords for this passage (an inflected input maps to its stem): " + JSON.stringify(hints.reversible)
       + "\nCopy these exact identifiers or numbers into both readings: " + JSON.stringify(protectedSpans(text))
       + (clauseHints.length ? "\nActive clause/event markers for this passage: " + JSON.stringify(clauseHints.map(({ rc, en }) => [rc, en])) : "")
   }, { role: "user", content: text }];
@@ -40,16 +45,18 @@ export async function planSentence(text, learned = {}) {
   if (!first.output) return { reason: first.reason };
   const build = directRendering(text, first.output, learned);
   const lostClauses = build.result ? missingFromEitherRegister(clauseHints, build.result) : [];
-  if (build.result && !lostClauses.length) return build;
+  const leaks = build.result ? leakedVocabulary(hints.reversible, build.result) : [];
+  if (build.result && !lostClauses.length && !leaks.length) return build;
 
   // A valid structured plan from an older provider is still useful, but the
   // primary route does not require accounting for every English token as syntax.
   if (!build.result && Array.isArray(first.output.clauses)) return renderValidatedPlan(text, first.output, learned);
 
   // Repair a missing clause relation, lost anchor or unusable JSON field once inside the same deadline.
-  const repairNote = lostClauses.length
-    ? "Restore these semantic relations without changing other meaning: " + JSON.stringify(lostClauses.map(({ rc, en }) => [rc, en]))
-    : build.note;
+  const repairNote = build.result ? [
+    ...(lostClauses.length ? ["Restore these semantic relations without changing other meaning: " + JSON.stringify(lostClauses.map(({ rc, en }) => [rc, en]))] : []),
+    ...(leaks.length ? ["Do not leave these English common words in the result. Use the corresponding known RC form or a faithful RC paraphrase: " + JSON.stringify(leaks)] : [])
+  ].join("\n") : build.note;
   const repair = await completeTranslation([
     ...messages,
     { role: "assistant", content: JSON.stringify({ low: first.output.low, high: first.output.high }).slice(0, options.maxTokens * 6) },
@@ -58,7 +65,7 @@ export async function planSentence(text, learned = {}) {
   if (!repair.output) return build.result ? build : { reason: repair.reason };
   const revised = directRendering(text, repair.output, learned);
   if (!revised.result) return build.result ? build : { reason: revised.reason };
-  if (build.result && missingFromEitherRegister(lostClauses, revised.result).length >= lostClauses.length) return build;
+  if (build.result && missingFromEitherRegister(clauseHints, revised.result).length + leakedVocabulary(hints.reversible, revised.result).length >= lostClauses.length + leaks.length) return build;
   return revised;
 }
 
@@ -66,17 +73,10 @@ function missingFromEitherRegister(hints, result) {
   return [...new Set([...missingClauseForms(hints, result.low), ...missingClauseForms(hints, result.high)])];
 }
 
-function relevantTerms(text, learned) {
-  const words = lex(normalizeEnglish(text));
-  const hints = new Map();
-  for (let i = 0; i < words.length && hints.size < 36; i++) {
-    for (let n = Math.min(3, words.length - i); n > 0 && hints.size < 36; n--) {
-      const phrase = words.slice(i, i+n).join(" ");
-      const item = Object.hasOwn(learned, phrase) ? learned[phrase] : (Object.hasOwn(TERMS, phrase) ? TERMS[phrase] : null);
-      if (item?.rc) hints.set(phrase, item.rc);
-    }
-  }
-  return Object.fromEntries(hints);
+function leakedVocabulary(reversible, result) {
+  const output = [result.low, result.high].flatMap(rendering => lex(normalizeEnglish(rendering))
+    .map(word => word.replace(/-(yr|ef|ug|agl|hup|vra|li|ep)$/u, "")));
+  return Object.entries(reversible).filter(([english, rc]) => english.length >= 4 && english !== rc && output.includes(english));
 }
 
 function directRendering(source, output, learned) {
