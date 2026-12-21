@@ -25,7 +25,7 @@ const stateDir = env.NGLUI_STATE_DIR || env.STATE_DIRECTORY;
 if (stateDir) {
   try {
     const { openTranslationMemory } = await import("../lib/translation-memory.mjs");
-    translationMemory = openTranslationMemory(stateDir, { namespace: env.LLM_MODEL || "" });
+    translationMemory = openTranslationMemory(stateDir, { namespace: JSON.stringify([env.LLM_MODEL || "", "grammar:clause-links-v1"]) });
   } catch {
     // An optional fail-open cache must not prevent the translator from starting.
     console.warn("Nglui translation memory could not be opened.");
