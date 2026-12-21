@@ -11,7 +11,7 @@
 
 The incantation is attested in [*The Call of Cthulhu*](https://www.hplovecraft.com/writings/texts/fiction/cc.aspx). The plate shows **a reading adopted by Nglui**, not a gloss supplied by Lovecraft. *Nglui*, “gate” or “threshold,” is the project’s name and its starting point: what can we write on the other side of the surviving phrase?
 
-**[Open the translator](https://rlyehian-cthuvian-translator.netlify.app/)** · [Read the incantation](docs/INCANTATION.md) · [Explore the grammar](docs/LANGUAGE_SPEC.md) · [Browse specimens](#specimens)
+**[Open the translator](https://nglui.runnelzhang.com/)** · [Read the incantation](docs/INCANTATION.md) · [Explore the grammar](docs/LANGUAGE_SPEC.md) · [Browse specimens](#specimens)
 
 ## Read a word
 
@@ -102,7 +102,7 @@ The web translator’s AI route interprets the **whole sentence** and proposes a
 | Understand a form or design a new one | [Language specification](docs/LANGUAGE_SPEC.md) · [Reconstruction notes](https://www.runnelzhang.com/library/linguistics/miscellanea-xii-cthuvian-reconstruction) |
 | See how everyday vocabulary is extended | [Offline lexicon](docs/OFFLINE_LEXICON.md) · [Lexical data](data/lexemes.yaml) |
 | Understand which work the model does | [Architecture](docs/ARCHITECTURE.md) · [Sentence planning](netlify/functions/sentence-plan.mjs) |
-| Write a line or read one back | [Translator](https://rlyehian-cthuvian-translator.netlify.app/) |
+| Write a line or read one back | [Translator](https://nglui.runnelzhang.com/) |
 | Report an example the grammar handles poorly | [GitHub issues](https://github.com/ChouYuanjue/Rlyehian-Cthuvian-Translator/issues) |
 
 ## Run locally

@@ -20,4 +20,4 @@ These are readings adopted by the [language design](LANGUAGE_SPEC.md), informed 
 
 Nglui makes explicit choices about grammatical roles, negation, and compounding so the system can form sentences not found in the story. For a small controlled example, compare `Ya-yr na kadishtu nilgh'ri-ef` with `Ya na kadishtu nilgh'ri`: the grammatical roles become implicit, but the negative marker remains. That is a decision in the implemented grammar, not evidence about the fictional language’s history.
 
-[Gloss the phrase](https://rlyehian-cthuvian-translator.netlify.app/) · [Language rules](LANGUAGE_SPEC.md) · [Back to Nglui](../README.md)
+[Gloss the phrase](https://nglui.runnelzhang.com/) · [Language rules](LANGUAGE_SPEC.md) · [Back to Nglui](../README.md)
