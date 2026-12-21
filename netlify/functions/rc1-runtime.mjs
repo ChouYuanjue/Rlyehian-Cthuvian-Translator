@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import rootDictionary from "../../data/rc1-root-glosses.json" with { type: "json" };
 import { CLAUSE_READINGS } from "./clause-semantics.mjs";
 import { COMMON_TERMS } from "./common-terms.mjs";
 import { GENERATED_COMMON_TERMS, commonGeneratedTermFor, normalizeCommonBase } from "./common-generated.mjs";
@@ -348,6 +349,11 @@ export function buildReverseGlossIndex(learnedTerms = {}) {
       continue;
     }
     glosses[normalizeEnglish(deterministicCoinedSeedSurface(source))] ??= source;
+  }
+  // The offline compound writer already uses this vocabulary. Make those
+  // same roots available to readers, without overriding established words.
+  for (const { surface, keywords } of Object.values(rootDictionary)) {
+    glosses[surface] ??= keywords.slice(0, 3).join(", ");
   }
   for (const [source, term] of Object.entries(learnedTerms)) {
     if (term?.rc) glosses[normalizeEnglish(term.rc)] = term.literal_gloss || term.gloss || source;
@@ -712,9 +718,20 @@ function glossInflectedTerm(word, glosses) {
 function decomposeCompoundGloss(base, glosses) {
   const parts = normalizeEnglish(base).split("-");
   if (parts.length < 2) return null;
-  const glossed = parts.map((part) => glosses[part]).filter(Boolean);
-  if (!glossed.length) return null;
-  return glossed.join(" + ");
+  // Prefer attested compound constituents to independent fragments. A partial
+  // reading is not evidence that the missing part was never there.
+  const segments = [];
+  let recognized = false;
+  for (let i = 0; i < parts.length;) {
+    let n = Math.min(6, parts.length - i), reading;
+    for (; n > 0; n--) {
+      const stem = parts.slice(i, i + n).join("-");
+      if (Object.hasOwn(glosses, stem)) { reading = glosses[stem]; break; }
+    }
+    if (reading) { segments.push(reading); recognized = true; i += n; }
+    else { segments.push("[unread: " + parts[i++] + "]"); }
+  }
+  return recognized ? segments.join(" + ") : null;
 }
 
 function tokenize(text) {
