@@ -1,8 +1,7 @@
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { cloudflareClient, reservePublicRequest } from "../lib/public-budget.mjs";
+import { cloudflareClient, minuteLimiter } from "../lib/public-rate-limit.mjs";
 
 const env = process.env;
 const port = Number(env.PORT || 18469);
@@ -11,9 +10,7 @@ const publicOrigin = new URL(origin);
 const httpsProxy = publicOrigin.protocol === "https:";
 const hasKey = Boolean(env.LLM_API_KEY?.trim() && env.LLM_MODEL?.trim());
 const publicAI = hasKey && env.NGLUI_PUBLIC_AI === "true";
-const budgetDirectory = env.STATE_DIRECTORY || env.NGLUI_STATE_DIR;
-const budgetFile = budgetDirectory ? join(budgetDirectory, "public-model-budget.json") : null;
-if (publicAI && (!httpsProxy || !budgetFile)) throw new Error("Public model mode requires an HTTPS SITE_ORIGIN and a private state directory.");
+if (publicAI && !httpsProxy) throw new Error("Public model mode requires an HTTPS SITE_ORIGIN.");
 const gate = env.LLM_GATE_TOKEN?.trim() || "";
 if (hasKey && !publicAI && gate.length < 16) throw new Error("Set LLM_GATE_TOKEN (at least 16 characters) before enabling the model.");
 env.NGLUI_STANDALONE = "true";
@@ -38,6 +35,7 @@ staticFiles.set("/favicon.ico", [icon, "image/svg+xml"]);
 const digest = (value) => createHash("sha256").update(value).digest();
 const gateDigest = digest(gate);
 const budget = [];
+const publicLimit = minuteLimiter();
 let inFlight = 0;
 const maxBody = 16 * 1024;
 
@@ -105,7 +103,7 @@ const server = createServer(async (req, res) => {
     const now = Date.now();
     if (modelAuthorized && publicAI) {
       const forwardedClient = publicHost ? cloudflareClient(req.headers["cf-connecting-ip"]) : null;
-      blockedReason = inFlight >= 2 ? "llm_rate_limited" : reservePublicRequest(budgetFile, forwardedClient, now);
+      blockedReason = !forwardedClient ? "llm_public_proxy_required" : publicLimit(forwardedClient, now) ? null : "llm_rate_limited";
       modelAuthorized = !blockedReason;
     } else if (modelAuthorized) {
       modelAuthorized = typeof presented === "string" && timingSafeEqual(digest(presented), gateDigest);
@@ -116,7 +114,7 @@ const server = createServer(async (req, res) => {
       }
       if (modelAuthorized) budget.push(now);
     }
-    if (modelAuthorized) inFlight++;
+    if (modelAuthorized && !publicAI) inFlight++;
     try {
       const response = await translate(new Request(`${origin}/api/translate`, {
         method: "POST",
@@ -127,7 +125,7 @@ const server = createServer(async (req, res) => {
       if (response.ok && requested && !modelAuthorized) data.llm = { requested: true, used: false, reason: blockedReason };
       return json(response.status, data);
     } finally {
-      if (modelAuthorized) inFlight--;
+      if (modelAuthorized && !publicAI) inFlight--;
     }
   } catch {
     if (!res.headersSent) json(500, { error: "internal_error" });

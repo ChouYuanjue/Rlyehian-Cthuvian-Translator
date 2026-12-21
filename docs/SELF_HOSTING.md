@@ -15,6 +15,6 @@ LLM_API_KEY=
 NGLUI_PUBLIC_AI=true
 ~~~
 
-Keep the provider key on the server. Visitors do not need an access code in public mode. The trusted Cloudflare tunnel must provide its own CF-Connecting-IP header; ordinary forwarding headers are ignored. Caps are two concurrent calls, 12 starts per rolling 15 minutes, 60 starts per UTC day, and six per visitor per hour. When limited, translation returns the rule-based result. Set systemd StateDirectory or NGLUI_STATE_DIR to persist the quota ledger. For a private deployment, omit NGLUI_PUBLIC_AI and use a separate LLM_GATE_TOKEN with at least 16 characters.
+Keep the provider key on the server. Visitors do not need an access code in public mode. The trusted Cloudflare tunnel must provide its own CF-Connecting-IP header; ordinary forwarding headers are ignored. To handle bursts, AI translation accepts twelve requests per visitor IP in a rolling minute. It has no shared or daily request quota. When rate limited, visitors can still get the rule-based result. For a private deployment, omit NGLUI_PUBLIC_AI and use a separate LLM_GATE_TOKEN with at least 16 characters.
 
 On a systemd host, use a dedicated unprivileged service identity and an `EnvironmentFile` readable only by root. Restart the service after changing its secrets.
