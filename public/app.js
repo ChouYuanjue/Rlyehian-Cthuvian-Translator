@@ -21,8 +21,9 @@ fetch("/api/capabilities", { headers: { Accept: "application/json" } }).then(asy
   const value = await response.json();
   if (typeof value.protectedModel !== "boolean") return;
   standalone = value;
-  llmToggle.checked = false;
-  llmToggle.disabled = !standalone.protectedModel;
+  llmToggle.checked = standalone.publicModel === true;
+  llmToggle.disabled = !standalone.protectedModel && !standalone.publicModel;
+  if (!standalone.protectedModel) llmAccessRow.remove();
   llmToggle.dispatchEvent(new Event("change"));
 }).catch(() => {});
 
@@ -101,6 +102,7 @@ async function translate() {
       highOutput.value = payload.high || "";
     }
     analysis.textContent = JSON.stringify({ ...(payload.analysis || {}), llm: payload.llm || null }, null, 2);
+    if (payload.llm?.reason === "llm_rate_limited") { setStatus("AI request limit reached; rule-based result shown"); return; }
     if (payload.llm?.reason === "llm_gate_required") { setStatus("Invalid AI access code; rule-based result shown"); return; }
     setStatus(payload.llm?.used ? "AI translation" : payload.llm?.requested ? "Rule-based result (AI unavailable)" : state.direction === "rc-to-en" ? "Glossed" : "Rule-based result");
   } catch (error) {

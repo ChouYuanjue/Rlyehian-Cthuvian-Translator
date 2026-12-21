@@ -6,15 +6,15 @@ The service binds to `127.0.0.1:18469` by default. Put it behind an HTTPS revers
 
 The TLS proxy must replace the incoming X-Forwarded-Proto header with its verified request scheme. For the configured HTTPS hostname, a plain HTTP page request redirects to HTTPS and an HTTP request with credentials or a body is refused. The loopback health check stays on HTTP.
 
-The homepage and both rule-based translation directions work without any credentials. To allow owner-only model assistance, set these in your service's private environment file:
+The homepage and both rule-based translation directions work without any credentials. To offer anonymous model assistance on an HTTPS deployment, set these in the private service environment:
 
 ~~~dotenv
 LLM_API_BASE_URL=https://api.deepseek.com
 LLM_MODEL=deepseek-v4-flash
 LLM_API_KEY=
-LLM_GATE_TOKEN=
+NGLUI_PUBLIC_AI=true
 ~~~
 
-Use your provider key in `LLM_API_KEY`. For `LLM_GATE_TOKEN`, choose a different random value of at least 16 characters. Enter only the access code into the web form after selecting **Use AI**; the API key stays on the server. The access code stays in the open page rather than browser storage. The model route is capped at two concurrent requests and 24 starts per rolling 15 minutes. With no API key, the service never makes a model call.
+Keep the provider key on the server. Visitors do not need an access code in public mode. The trusted Cloudflare tunnel must provide its own CF-Connecting-IP header; ordinary forwarding headers are ignored. Caps are two concurrent calls, 12 starts per rolling 15 minutes, 60 starts per UTC day, and six per visitor per hour. When limited, translation returns the rule-based result. Set systemd StateDirectory or NGLUI_STATE_DIR to persist the quota ledger. For a private deployment, omit NGLUI_PUBLIC_AI and use a separate LLM_GATE_TOKEN with at least 16 characters.
 
 On a systemd host, use a dedicated unprivileged service identity and an `EnvironmentFile` readable only by root. Restart the service after changing its secrets.
