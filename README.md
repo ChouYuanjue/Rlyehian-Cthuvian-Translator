@@ -34,7 +34,7 @@ Waiting, dreaming, and lying dormant need not name different states in the ficti
 | **Explicit** | `Ya-yr na kadishtu nilgh'ri-ef` |
 | **Literary** | `Ya na kadishtu nilgh'ri` |
 
-The endings disappear; the negation stays. In the explicit version, `-yr` marks the subject and `-ef` the object. The literary form can leave both roles to context. Both are generated from the same analysis rather than by asking a model for two styles of vaguely alien text.
+The endings disappear; the negation stays. In the explicit version, `-yr` marks the subject and `-ef` the object. The literary form can leave both roles to context. Here both are generated from the same rule analysis, not from separate guesses.
 
 In the translator, start with a line from your scene. Compare its two registers, then gloss the one you prefer. The explicit rendering is a useful note for your future self; the literary rendering is the one you may want your characters to say.
 
@@ -90,7 +90,7 @@ Read the [lexemes](data/lexemes.yaml) alongside the [affixes](data/affixes.yaml)
 
 Nglui combines a small literary source corpus, community readings, and new rules for writing beyond the surviving material. The [specification](docs/LANGUAGE_SPEC.md) explains how roles, polarity, and word formation work. The [lexemes](data/lexemes.yaml) and [affixes](data/affixes.yaml) carry those decisions into the implementation.
 
-The web translator’s AI route interprets the **whole sentence** and proposes a structured plan. The grammar realizes both registers from that plan, retaining existing dictionary forms when they apply. The rule-only translator and glossing engine remain usable without a model. This separation gives writers an inspectable result and gives language designers a place to change the rules without changing the prose prompt.
+The web translator’s AI route reads the **whole passage** and writes the explicit and literary registers together. It uses Nglui’s grammar and lexicon as references, forming compounds or paraphrasing when a concept has no dictionary entry. In reverse, it reads the original alongside an inspectable literal gloss and returns natural English. The rule-only translator and glossing engine still work without a model.
 
 [Sentence planner](netlify/functions/sentence-plan.mjs) · [Grammar runtime](netlify/functions/rc1-runtime.mjs) · [Reverse glossing design](docs/ARCHITECTURE.md)
 

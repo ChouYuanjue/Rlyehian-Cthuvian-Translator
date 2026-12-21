@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import handler from "../netlify/functions/translate.mjs";
+
+function mockProvider(t, respond, env = {}) {
+  const settings = {
+    LLM_ENABLED: "true", PUBLIC_LLM_ENABLED: "true", LLM_DAILY_LIMIT_PER_IP: "0",
+    LLM_API_KEY: "fixture", LLM_MODEL: "fixture", ...env
+  };
+  const saved = Object.fromEntries(Object.keys(settings).map(k => [k, process.env[k]]));
+  Object.assign(process.env, settings);
+  t.after(() => {
+    for (const k of Object.keys(saved)) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+  });
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.match(String(url), /\/chat\/completions$/);
+    const request = JSON.parse(init.body);
+    requests.push(request);
+    assert.equal(request.temperature, 0);
+    assert.equal(request.response_format.type, "json_object");
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(await respond(request, requests.length)) } }] });
+  });
+  return requests;
+}
+
+async function translate(text, direction, memory) {
+  const result = await handler(new Request("https://test.invalid/api/translate", {
+    method: "POST", body: JSON.stringify({ text, direction, useLlm: true })
+  }), memory);
+  assert.equal(result.status, 200);
+  return await result.json();
+}
+
+test("whole-sentence translation handles modern vocabulary without demanding word-perfect IR", async t => {
+  const requests = mockProvider(t, () => ({
+    low: "Mara-yr na nafl'yll 12 yll-fmagl-ef; Hya-yr nafl'uln s'uhn-mnahn-ef.",
+    high: "Mara na nafl'yll 12 yll-fmagl; Hya nafl'uln s'uhn-mnahn.",
+    terms: [
+      { source: "sensor", roots: ["SEE", "FMAGL"] },
+      { source: "Mara", roots: ["SEE", "FMAGL"] },
+      { source: "truffle", roots: ["ULH", "MNAHN"] }
+    ],
+    clauses: [] // Direct translation does not depend on this older response field.
+  }));
+  const input = "The watcher Mara did not detect 12 with a sensor; she summoned the pact keeper.";
+  const result = await translate(input, "en-to-rc");
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].messages[1].content, input);
+  assert.equal(requests[0].thinking, undefined);
+  assert.match(requests[0].messages[0].content, /["]Mara["],["]12["]|["]12["],["]Mara["]/u);
+  assert.equal(result.llm.mode, "sentence_translation");
+  assert.equal(result.llm.used, true);
+  assert.match(result.low, /Mara-yr na .*12 .*;/u);
+  assert.match(result.high, /Mara na .*12 .*;/u);
+  assert.doesNotMatch(result.low, /zha'|sensor/u);
+  assert.deepEqual(result.analysis.learnedTerms, [
+    { source: "sensor", rc: "yll-fmagl", literal_gloss: "sensor", components: ["SEE", "FMAGL"] }
+  ]);
+});
+
+test("a malformed literary variant does not discard the usable explicit translation", async t => {
+  const requests = mockProvider(t, () => ({
+    low: "Ya-yr na wk'hmr bthnk-ef nglui-ep.",
+    high: "I do not transform the body into a gate."
+  }), { LLM_DISABLE_THINKING: "true" });
+  const result = await translate("I do not transform the body into a gate.", "en-to-rc");
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].thinking, { type: "disabled" });
+  assert.equal(result.llm.used, true);
+  assert.equal(result.high, "Ya na wk'hmr bthnk nglui-ep.");
+});
+
+test("a dropped number triggers a single same-deadline repair instead of reporting an incomplete translation", async t => {
+  const requests = mockProvider(t, (_req, i) => i === 1 ? {
+    low: "Ya-yr yll fmagl-ef.", high: "Ya yll fmagl."
+  } : {
+    low: "Ya-yr yll 42 fmagl-ef.", high: "Ya yll 42 fmagl."
+  });
+  const result = await translate("I see 42 devices.", "en-to-rc");
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].messages.at(-1).content, /numbers/);
+  assert.equal(result.llm.used, true);
+  assert.match(result.low, /\b42\b/);
+});
+
+test("both directions reuse confirmed terminology while long reverse passages still get natural translation", async t => {
+  const term = { source: "sensor", rc: "zhrn-yll-fmagl", literal_gloss: "sensor", components: ["ZHRN", "SEE", "FMAGL"] };
+  const memory = {
+    async getTerm(source) { return source === term.source ? term : null; },
+    async getReverseTerm(surface) { return surface === term.rc ? term : null; }
+  };
+  const passage = "Ya-yr yll zhrn-yll-fmagl-ef. ".repeat(30) + "Cthulhu-yr fhtagn.";
+  assert.ok(passage.length > 400);
+  const reading = "I see the sensor. ".repeat(30) + "Cthulhu lies dormant.";
+  const requests = mockProvider(t, (req, i) => {
+    if (i === 1) {
+      assert.match(req.messages[0].content, /"sensor":"zhrn-yll-fmagl"/);
+      return { low: "Ya-yr yll zhrn-yll-fmagl-ef.", high: "Ya yll zhrn-yll-fmagl." };
+    }
+    const input = JSON.parse(req.messages[1].content);
+    assert.equal(input.source_rc1, passage);
+    assert.ok(input.token_analyses.some(a => a.word === "zhrn-yll-fmagl-ef." && a.meaning === "sensor"));
+    return { translation: reading };
+  });
+  const write = await translate("I see the sensor.", "en-to-rc", memory);
+  assert.equal(write.llm.used, true);
+  assert.equal(write.analysis.learnedTerms, undefined); // Already registered.
+  const read = await translate(passage, "rc-to-en", memory);
+  assert.equal(read.llm.translation, reading);
+  assert.match(read.low, /sensor/u);
+  assert.equal(requests.length, 2);
+});

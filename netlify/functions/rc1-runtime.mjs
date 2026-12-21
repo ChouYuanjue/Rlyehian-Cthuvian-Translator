@@ -267,7 +267,8 @@ export function glossRc1(text, learnedTerms = {}) {
   const glosses = buildReverseGlossIndex(learnedTerms);
   const tokens = String(text || "").trim().split(/\s+/).filter(Boolean);
   const analyses = tokens.map((token) => {
-    const tokenUnsealed = unsealText(token);
+    const form = token.replace(/^[.,;!?"“”()]+|[.,;!?"“”()]+$/gu, "") || token;
+    const tokenUnsealed = unsealText(form);
     if (tokenUnsealed !== null) {
       return {
         token,
@@ -278,11 +279,11 @@ export function glossRc1(text, learnedTerms = {}) {
         note: `${token} → ${tokenUnsealed} (sealed token)`
       };
     }
-    const fullKey = normalizeEnglish(token);
+    const fullKey = normalizeEnglish(form);
     if (glosses[fullKey]) {
       return { token, base: token, role: null, gloss: glosses[fullKey], preserved: false, note: `${token} → ${glosses[fullKey]}` };
     }
-    const { base, role } = stripRole(token);
+    const { base, role } = stripRole(form);
     const baseUnsealed = unsealText(base);
     if (baseUnsealed !== null) {
       return {
@@ -303,7 +304,7 @@ export function glossRc1(text, learnedTerms = {}) {
       const via = lookupBase !== base ? ` (from ${lookupBase})` : "";
       return { token, base, role, gloss, preserved: false, note: `${base} → ${gloss}${via}` };
     }
-    return { token, base, role, gloss: base, preserved: true, note: `${base} → ${base} (preserved)` };
+    return { token, base, role, gloss: role ? base : token, preserved: true, note: `${base} → ${base} (preserved)` };
   });
   const best = analyses.map((item) => item.gloss).join(" / ");
   const notes = analyses.map((item) => item.note).join(" / ");
