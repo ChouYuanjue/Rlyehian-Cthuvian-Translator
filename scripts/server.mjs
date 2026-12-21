@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readerPage } from "../lib/reader-page.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { cloudflareClient, minuteLimiter } from "../lib/public-rate-limit.mjs";
@@ -40,6 +41,12 @@ for (const [route, file, type] of [
 ]) {
   staticFiles.set(route, [await readFile(new URL(`../public/${file}`, import.meta.url)), type]);
 }
+// HTML stays fresh, even when Cloudflare sets a four-hour browser TTL for
+// /styles.css and /app.js. Those old URLs remain available for older clients.
+staticFiles.get("/")[0] = Buffer.from(readerPage(
+  staticFiles.get("/")[0].toString(), staticFiles.get("/styles.css")[0].toString(),
+  staticFiles.get("/app.js")[0].toString()
+));
 const icon = await readFile(new URL("../assets/nglui-mark.svg", import.meta.url));
 staticFiles.set("/favicon.svg", [icon, "image/svg+xml"]);
 staticFiles.set("/favicon.ico", [icon, "image/svg+xml"]);
@@ -81,7 +88,7 @@ const server = createServer(async (req, res) => {
   try {
     if (isRead && staticFiles.has(path)) {
       const [content, type] = staticFiles.get(path);
-      res.writeHead(200, { "Content-Type": type, "Content-Length": content.length, "Cache-Control": "no-cache" });
+      res.writeHead(200, { "Content-Type": type, "Content-Length": content.length, "Cache-Control": path === "/" ? "no-store" : "no-cache" });
       res.end(req.method === "HEAD" ? undefined : content);
       return;
     }

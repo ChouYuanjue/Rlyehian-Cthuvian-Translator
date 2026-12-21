@@ -119,6 +119,8 @@ try {
   }
   await cmd("Page.enable");
   await cmd("Runtime.enable");
+  await cmd("Network.enable");
+  await cmd("Network.setBlockedURLs", { urls: ["*/styles.css*", "*/app.js*"] });
   for (const mobile of [false, true]) {
     const width = mobile ? 390 : 1280,
       height = mobile ? 844 : 900;
@@ -135,6 +137,7 @@ try {
     const layout = await js(
       "({width:innerWidth,scroll:document.documentElement.scrollWidth,cta:document.querySelector('#translateBtn').getBoundingClientRect().bottom})",
     );
+    assert.equal(await js("getComputedStyle(document.querySelector('#translateBtn')).minHeight"), "44px", "The translator opened without its stylesheet");
     assert.ok(layout.scroll <= width + 1);
     assert.ok(layout.cta < height, "Translate below fold");
     if (process.env.NGLUI_SCREENSHOTS) {
